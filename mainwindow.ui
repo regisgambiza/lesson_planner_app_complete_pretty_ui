@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>MainWindow</class>
+ <widget class="QMainWindow" name="MainWindow">
+  <property name="geometry"><rect><x>0</x><y>0</y><width>1000</width><height>750</height></rect></property>
+  <widget class="QWidget" name="centralwidget">
+   <layout class="QVBoxLayout" name="mainLayout" stretch="0,0,1">
+    <item>
+     <layout class="QFormLayout" name="formLayout">
+      <item row="0" column="0"><widget class="QLabel" name="labelGrade"><property name="text"><string>Grade:</string></property></widget></item>
+      <item row="0" column="1"><widget class="QLineEdit" name="gradeInput"/></item>
+      <item row="1" column="0"><widget class="QLabel" name="labelWeek"><property name="text"><string>Week:</string></property></widget></item>
+      <item row="1" column="1"><widget class="QLineEdit" name="weekInput"/></item>
+      <item row="2" column="0"><widget class="QLabel" name="labelTerm"><property name="text"><string>Term:</string></property></widget></item>
+      <item row="2" column="1"><widget class="QLineEdit" name="termInput"/></item>
+      <item row="3" column="0"><widget class="QLabel" name="labelTopic"><property name="text"><string>Main Topic:</string></property></widget></item>
+      <item row="3" column="1"><widget class="QLineEdit" name="topicInput"/></item>
+      <item row="4" column="0"><widget class="QLabel" name="labelDays"><property name="text"><string>Number of Days (default 4):</string></property></widget></item>
+      <item row="4" column="1"><widget class="QLineEdit" name="daysInput"/></item>
+     </layout>
+    </item>
+    <item><widget class="QTreeWidget" name="topicTree"><property name="headerLabel"><string>Select Subtopics</string></property></widget></item>
+    <item>
+     <layout class="QHBoxLayout">
+      <item><widget class="QPushButton" name="generateButton"><property name="text"><string>&#128295; Generate Lesson Plan</string></property></widget></item>
+      <item><widget class="QPushButton" name="uploadButton"><property name="text"><string>&#128190; Upload to Google Docs</string></property></widget></item>
+     </layout>
+    </item>
+    <item><widget class="QPlainTextEdit" name="outputText"/></item>
+   </layout>
+  </widget>
+  <widget class="QStatusBar" name="statusbar"/>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

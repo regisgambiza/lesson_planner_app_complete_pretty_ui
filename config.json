@@ -1,0 +1,5 @@
+{
+  "ollama_model": "gpt-oss:20b",
+  "ollama_api_url": "http://localhost:11434/api/generate",
+  "ollama_timeout": 60
+}

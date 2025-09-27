@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>MainWindow</class>
+ <widget class="QMainWindow" name="MainWindow">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>1000</width>
+    <height>750</height>
+   </rect>
+  </property>
+  <property name="windowTitle">
+   <string>Lesson Planner</string>
+  </property>
+  <property name="styleSheet">
+   <string>
+    QMainWindow { background-color: #f5f5f5; }
+    QLineEdit { border: 1px solid #cccccc; padding: 5px; font-size: 14px; }
+    QPushButton { background-color: #4CAF50; color: white; padding: 8px; border-radius: 5px; font-size: 14px; }
+    QPushButton:hover { background-color: #45a049; }
+    QTreeWidget { border: 1px solid #cccccc; font-size: 14px; }
+    QLabel { font-size: 14px; font-weight: bold; }
+    QPlainTextEdit { border: 1px solid #cccccc; font-family: 'Courier New'; font-size: 12px; }
+   </string>
+  </property>
+  <widget class="QWidget" name="centralwidget">
+   <layout class="QVBoxLayout" name="mainLayout" stretch="0,0,1">
+    <item>
+     <layout class="QFormLayout" name="formLayout">
+      <property name="fieldGrowthPolicy">
+       <enum>QFormLayout::ExpandingFieldsGrow</enum>
+      </property>
+      <item row="0" column="0">
+       <widget class="QLabel" name="labelWeek">
+        <property name="text">
+         <string>Week:</string>
+        </property>
+       </widget>
+      </item>
+      <item row="0" column="1">
+       <widget class="QLineEdit" name="weekInput"/>
+      </item>
+      <item row="1" column="0">
+       <widget class="QLabel" name="labelTerm">
+        <property name="text">
+         <string>Term:</string>
+        </property>
+       </widget>
+      </item>
+      <item row="1" column="1">
+       <widget class="QLineEdit" name="termInput"/>
+      </item>
+      <item row="2" column="0">
+       <widget class="QLabel" name="labelDays">
+        <property name="text">
+         <string>Number of Days (default 4):</string>
+        </property>
+       </widget>
+      </item>
+      <item row="2" column="1">
+       <widget class="QLineEdit" name="daysInput"/>
+      </item>
+     </layout>
+    </item>
+    <item>
+     <widget class="QTreeWidget" name="topicTree">
+      <property name="headerLabel">
+       <string>Select Subtopics</string>
+      </property>
+     </widget>
+    </item>
+    <item>
+     <layout class="QHBoxLayout">
+      <item>
+       <widget class="QPushButton" name="generateButton">
+        <property name="text">
+         <string>Generate Lesson Plan</string>
+        </property>
+        <property name="icon">
+         <iconset>
+          <normaloff>:/icons/generate.png</normaloff>:/icons/generate.png
+         </iconset>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QPushButton" name="uploadButton">
+        <property name="text">
+         <string>Upload to Google Docs</string>
+        </property>
+        <property name="icon">
+         <iconset>
+          <normaloff>:/icons/upload.png</normaloff>:/icons/upload.png
+         </iconset>
+        </property>
+       </widget>
+      </item>
+     </layout>
+    </item>
+    <item>
+     <widget class="QPlainTextEdit" name="outputText">
+      <property name="readOnly">
+       <bool>true</bool>
+      </property>
+     </widget>
+    </item>
+   </layout>
+  </widget>
+  <widget class="QStatusBar" name="statusbar"/>
+ </widget>
+ <resources>
+  <include location="icons.qrc"/>
+ </resources>
+ <connections/>
+</ui>
