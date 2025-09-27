@@ -10,6 +10,12 @@
     <height>750</height>
    </rect>
   </property>
+  <property name="minimumSize">
+   <size>
+    <width>800</width>
+    <height>600</height>
+   </size>
+  </property>
   <property name="windowTitle">
    <string>Lesson Planner</string>
   </property>
@@ -30,10 +36,11 @@
     QLabel { font-size: 14px; font-weight: bold; color: #343a40; }
     QPlainTextEdit { border: 1px solid #adb5bd; font-family: 'Courier New'; font-size: 12px; background-color: white; padding: 5px; }
     QStatusBar { font-size: 12px; color: #343a40; }
+    QCheckBox { font-size: 14px; color: #343a40; padding: 5px; }
    </string>
   </property>
   <widget class="QWidget" name="centralwidget">
-   <layout class="QVBoxLayout" name="mainLayout" stretch="0,1,0,2">
+   <layout class="QVBoxLayout" name="mainLayout" stretch="0,2,0,3">
     <property name="spacing">
      <number>10</number>
     </property>
@@ -50,57 +57,121 @@
      <number>10</number>
     </property>
     <item>
-     <layout class="QFormLayout" name="formLayout">
-      <property name="fieldGrowthPolicy">
-       <enum>QFormLayout::ExpandingFieldsGrow</enum>
+     <layout class="QHBoxLayout" name="fieldsLayout">
+      <property name="spacing">
+       <number>20</number>
       </property>
-      <property name="labelAlignment">
-       <set>Qt::AlignRight|Qt::AlignTrailing|Qt::AlignVCenter</set>
-      </property>
-      <property name="formAlignment">
-       <set>Qt::AlignLeading|Qt::AlignLeft|Qt::AlignTop</set>
-      </property>
-      <item row="0" column="0">
-       <widget class="QLabel" name="labelWeek">
-        <property name="text">
-         <string>Week:</string>
+      <item>
+       <layout class="QHBoxLayout" name="termLayout">
+        <property name="spacing">
+         <number>10</number>
         </property>
-       </widget>
+        <item>
+         <widget class="QLabel" name="labelTerm">
+          <property name="maximumWidth">
+           <number>100</number>
+          </property>
+          <property name="text">
+           <string>Term:</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QLineEdit" name="termInput">
+          <property name="maximumWidth">
+           <number>120</number>
+          </property>
+         </widget>
+        </item>
+       </layout>
       </item>
-      <item row="0" column="1">
-       <widget class="QLineEdit" name="weekInput">
-        <property name="maximumWidth">
-         <number>200</number>
+      <item>
+       <layout class="QHBoxLayout" name="weekLayout">
+        <property name="spacing">
+         <number>10</number>
         </property>
-       </widget>
+        <item>
+         <widget class="QLabel" name="labelWeek">
+          <property name="maximumWidth">
+           <number>100</number>
+          </property>
+          <property name="text">
+           <string>Weeks:</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QLineEdit" name="weekInput">
+          <property name="maximumWidth">
+           <number>120</number>
+          </property>
+         </widget>
+        </item>
+       </layout>
       </item>
-      <item row="1" column="0">
-       <widget class="QLabel" name="labelTerm">
-        <property name="text">
-         <string>Term:</string>
+      <item>
+       <layout class="QHBoxLayout" name="daysLayout">
+        <property name="spacing">
+         <number>10</number>
         </property>
-       </widget>
+        <item>
+         <widget class="QLabel" name="labelDays">
+          <property name="maximumWidth">
+           <number>100</number>
+          </property>
+          <property name="text">
+           <string>Days:</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QLineEdit" name="daysInput">
+          <property name="maximumWidth">
+           <number>120</number>
+          </property>
+         </widget>
+        </item>
+       </layout>
       </item>
-      <item row="1" column="1">
-       <widget class="QLineEdit" name="termInput">
-        <property name="maximumWidth">
-         <number>200</number>
+      <item>
+       <layout class="QHBoxLayout" name="previewLayout">
+        <property name="spacing">
+         <number>10</number>
         </property>
-       </widget>
+        <item>
+         <widget class="QLabel" name="labelPreview">
+          <property name="maximumWidth">
+           <number>100</number>
+          </property>
+          <property name="text">
+           <string>Preview:</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QCheckBox" name="previewCheckBox">
+          <property name="maximumWidth">
+           <number>80</number>
+          </property>
+          <property name="checked">
+           <bool>false</bool>
+          </property>
+         </widget>
+        </item>
+       </layout>
       </item>
-      <item row="2" column="0">
-       <widget class="QLabel" name="labelDays">
-        <property name="text">
-         <string>Number of Days (default 4):</string>
+      <item>
+       <spacer name="fieldsSpacer">
+        <property name="orientation">
+         <enum>Qt::Horizontal</enum>
         </property>
-       </widget>
-      </item>
-      <item row="2" column="1">
-       <widget class="QLineEdit" name="daysInput">
-        <property name="maximumWidth">
-         <number>200</number>
+        <property name="sizeHint" stdset="0">
+         <size>
+          <width>40</width>
+          <height>20</height>
+         </size>
         </property>
-       </widget>
+       </spacer>
       </item>
      </layout>
     </item>
@@ -109,11 +180,8 @@
       <property name="minimumSize">
        <size>
         <width>0</width>
-        <height>200</height>
+        <height>600</height>
        </size>
-      </property>
-      <property name="maximumHeight">
-       <number>300</number>
       </property>
       <property name="headerLabel">
        <string>Select Subtopics</string>
