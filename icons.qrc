@@ -1,0 +1,7 @@
+<RCC>
+  <qresource prefix="/icons">
+    <file>generate.png</file>
+    <file>upload.png</file>
+    <file>planner.png</file>
+  </qresource>
+</RCC>

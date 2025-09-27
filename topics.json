@@ -3,21 +3,24 @@
     "Chapter 1: Factors": {
       "subtopics": [
         "1.1 Divisibility tests",
-        "1.2 Lowest common multiple and highest common factor"
+        "1.2 Lowest common multiple and highest common factor",
+        "Chapter 1 Quiz"
       ]
     },
     "Chapter 2: 2D and 3D shapes": {
       "subtopics": [
         "2.1 Congruency",
         "2.2 Circles",
-        "2.3 3D shapes"
+        "2.3 3D shapes",
+        "Chapter 2 Quiz"
       ]
     },
     "Chapter 3: Collecting data": {
       "subtopics": [
         "3.1 Types of data",
         "3.2 Data collection methods",
-        "3.3 Choosing a sample"
+        "3.3 Choosing a sample",
+        "Chapter 3 Quiz"
       ]
     },
     "Chapter 4: Negative numbers and indices": {
@@ -25,20 +28,23 @@
         "4.1 Adding and subtracting integers",
         "4.2 Multiplying and dividing integers",
         "4.3 Estimating",
-        "4.4 Indices"
+        "4.4 Indices",
+        "Chapter 4 Quiz"
       ]
     },
     "Chapter 5: Expressions": {
       "subtopics": [
         "5.1 Letters for numbers",
         "5.2 Forming expressions",
-        "5.3 Order of algebraic operations and substitution"
+        "5.3 Order of algebraic operations and substitution",
+        "Chapter 5 Quiz"
       ]
     },
     "Chapter 6: Symmetry": {
       "subtopics": [
         "6.1 Polygons",
-        "6.2 Line and rotation symmetry"
+        "6.2 Line and rotation symmetry",
+        "Chapter 6 Quiz"
       ]
     },
     "Chapter 7: Rounding and decimals": {
@@ -46,51 +52,59 @@
         "7.1 Multiplying and dividing by positive powers of 10",
         "7.2 Rounding to decimal places",
         "7.3 Adding and subtracting decimals",
-        "7.4 Multiplying and dividing decimals"
+        "7.4 Multiplying and dividing decimals",
+        "Chapter 7 Quiz"
       ]
     },
     "Chapter 8: Presenting and interpreting data 1": {
       "subtopics": [
         "8.1 Two-way tables",
         "8.2 Dual and compound bar charts",
-        "8.3 Frequency diagrams for continuous data"
+        "8.3 Frequency diagrams for continuous data",
+        "Chapter 8 Quiz"
       ]
     },
     "Chapter 9: Fractions": {
       "subtopics": [
         "9.1 Adding mixed numbers",
-        "9.2 Multiplying and dividing proper fractions"
+        "9.2 Multiplying and dividing proper fractions",
+        "Chapter 9 Quiz"
       ]
     },
     "Chapter 10: Manipulating expressions": {
       "subtopics": [
         "10.1 Simplifying expressions",
-        "10.2 Multiplying a constant over a bracket"
+        "10.2 Multiplying a constant over a bracket",
+        "Chapter 10 Quiz"
       ]
     },
     "Chapter 11: Angles": {
       "subtopics": [
         "11.1 Angles around a point",
         "11.2 Angles in a quadrilateral",
-        "11.3 Angles and parallel lines"
+        "11.3 Angles and parallel lines",
+        "Chapter 11 Quiz"
       ]
     },
     "Chapter 12: Measures of average and spread": {
       "subtopics": [
         "12.1 Mean, median, mode and range",
-        "12.2 Averages from frequency tables"
+        "12.2 Averages from frequency tables",
+        "Chapter 12 Quiz"
       ]
     },
     "Chapter 13: Calculations": {
       "subtopics": [
         "13.1 Order of operations",
-        "13.2 Simplifying calculations with decimals and fractions"
+        "13.2 Simplifying calculations with decimals and fractions",
+        "Chapter 13 Quiz"
       ]
     },
     "Chapter 14: Functions and formulae": {
       "subtopics": [
         "14.1 Functions and mappings",
-        "14.2 Constructing and using formulae"
+        "14.2 Constructing and using formulae",
+        "Chapter 14 Quiz"
       ]
     },
     "Chapter 15: Area and volume": {
@@ -98,34 +112,39 @@
         "15.1 Converting between units of area",
         "15.2 Area of triangles",
         "15.3 Volume of cuboids",
-        "15.4 Surface area of cuboids"
+        "15.4 Surface area of cuboids",
+        "Chapter 15 Quiz"
       ]
     },
     "Chapter 16: Fractions, decimals and percentages": {
       "subtopics": [
         "16.1 Equivalent fractions, decimals and percentages 1",
         "16.2 Equivalent fractions, decimals and percentages 2",
-        "16.3 Comparing decimals and fractions"
+        "16.3 Comparing decimals and fractions",
+        "Chapter 16 Quiz"
       ]
     },
     "Chapter 17: Probability 1": {
       "subtopics": [
         "17.1 The language of probability",
         "17.2 Listing outcomes",
-        "17.3 Calculating probabilities"
+        "17.3 Calculating probabilities",
+        "Chapter 17 Quiz"
       ]
     },
     "Chapter 18: Transformations": {
       "subtopics": [
         "18.1 Translations",
         "18.2 Reflections and rotations",
-        "18.3 Enlargements"
+        "18.3 Enlargements",
+        "Chapter 18 Quiz"
       ]
     },
     "Chapter 19: Percentages": {
       "subtopics": [
         "19.1 Percentages of quantities",
-        "19.2 One quantity as a percentage of another"
+        "19.2 One quantity as a percentage of another",
+        "Chapter 19 Quiz"
       ]
     },
     "Chapter 20: Presenting and interpreting data 2": {
@@ -133,124 +152,136 @@
         "20.1 Waffle diagrams and pie charts",
         "20.2 Infographics",
         "20.3 Line graphs",
-        "20.4 Scatter graphs"
+        "20.4 Scatter graphs",
+        "Chapter 20 Quiz"
       ]
     },
     "Chapter 21: Equations and inequalities": {
       "subtopics": [
-        "21.1 Forming and solving equations",
-        "21.2 Inequalities"
+        "21.1 Solving equations with brackets",
+        "21.2 Solving equations with fractions",
+        "21.3 Constructing equations",
+        "21.4 Inequalities",
+        "Chapter 21 Quiz"
       ]
     },
-    "Chapter 22: Ratio and proportion": {
+    "Chapter 22: Sequences": {
       "subtopics": [
-        "22.1 Simplifying and comparing ratios",
-        "22.2 Dividing a quantity into a ratio",
-        "22.3 The unitary method"
+        "22.1 Generating sequences",
+        "22.2 nth term rules",
+        "Chapter 22 Quiz"
       ]
     },
-    "Chapter 23: Probability 2": {
+    "Chapter 23: Ratio and proportion": {
       "subtopics": [
-        "23.1 Probability from experiments"
+        "23.1 Relating ratio and proportion",
+        "23.2 Simplifying and comparing ratios",
+        "23.3 Dividing a quantity into a ratio",
+        "Chapter 23 Quiz"
       ]
     },
-    "Chapter 24: Sequences": {
+    "Chapter 24: Relationships and graphs": {
       "subtopics": [
-        "24.1 Generating sequences",
-        "24.2 Spatial patterns",
-        "24.3 Position-to-term rules"
+        "24.1 Plotting graphs of linear functions",
+        "24.2 Equation of a line",
+        "24.3 Real-life graphs and functions",
+        "24.4 Drawing and comparing graphs",
+        "Chapter 24 Quiz"
       ]
     },
-    "Chapter 25: Accurate drawing": {
+    "Chapter 25: Thinking statistically": {
       "subtopics": [
-        "25.1 Construction of parallel and perpendicular lines",
-        "25.2 Scale drawings",
-        "25.3 Plans and elevations"
+        "25.1 Comparing and using graphs",
+        "25.2 Comparing distributions using measures of average and spread",
+        "25.3 Project",
+        "Chapter 25 Quiz"
       ]
     },
-    "Chapter 26: Thinking statistically": {
+    "Chapter 26: Accurate drawing": {
       "subtopics": [
-        "26.1 Choosing appropriate graphs and tables",
-        "26.2 Choosing an appropriate average",
-        "26.3 Project"
-      ]
-    },
-    "Chapter 27: Relationships and graphs": {
-      "subtopics": [
-        "27.1 Linear relationships",
-        "27.2 Graphs of linear functions",
-        "27.3 Graphs in real-life contexts"
+        "26.1 Construction of triangles",
+        "26.2 Constructing bisectors",
+        "26.3 Plans and elevations",
+        "Chapter 26 Quiz"
       ]
     }
   },
   "Grade 8": {
-    "Chapter 1: Negative numbers, indices and roots": {
+    "Chapter 1: Multiples and factors": {
       "subtopics": [
-        "1.1 Multiplying and dividing positive and negative integers",
-        "1.2 Squares, cubes and roots of positive and negative numbers",
-        "1.3 The index laws"
+        "1.1 Multiples and factors",
+        "1.2 Prime factors",
+        "1.3 Squares and cubes",
+        "Chapter 1 Quiz"
       ]
     },
-    "Chapter 2: 2D and 3D shapes": {
+    "Chapter 2: Coordinates": {
       "subtopics": [
-        "2.1 Quadrilaterals",
-        "2.2 Polygon symmetry",
-        "2.3 3D shapes",
-        "2.4 Circumference of a circle"
+        "2.1 Coordinates in all quadrants",
+        "2.2 Length of a line segment",
+        "Chapter 2 Quiz"
       ]
     },
-    "Chapter 3: Collecting data": {
+    "Chapter 3: Fractions": {
       "subtopics": [
-        "3.1 Data collection methods",
-        "3.2 Sampling methods"
+        "3.1 Multiplying and dividing fractions",
+        "3.2 Adding and subtracting fractions",
+        "3.3 Equivalent fractions, decimals and percentages",
+        "Chapter 3 Quiz"
       ]
     },
-    "Chapter 4: Factors and rational numbers": {
+    "Chapter 4: Equations and inequalities": {
       "subtopics": [
-        "4.1 Prime factors",
-        "4.2 Rational numbers"
+        "4.1 Solving equations",
+        "4.2 Inequalities",
+        "Chapter 4 Quiz"
       ]
     },
-    "Chapter 5: Expressions": {
+    "Chapter 5: Transformations": {
       "subtopics": [
-        "5.1 Expressions, equations and formulae",
-        "5.2 Algebraic operations and substitution",
-        "5.3 Expanding and factorising",
-        "5.4 Forming expressions"
+        "5.1 Translations",
+        "5.2 Reflections and rotations",
+        "5.3 Enlargements",
+        "Chapter 5 Quiz"
       ]
     },
     "Chapter 6: Angles": {
       "subtopics": [
         "6.1 Special angles",
         "6.2 Angles of a triangle",
-        "6.3 Bearings"
+        "6.3 Bearings",
+        "Chapter 6 Quiz"
       ]
     },
     "Chapter 7: Place value, rounding and decimals": {
       "subtopics": [
         "7.1 Multiplying and dividing by 0.1 and 0.01",
         "7.2 Rounding to significant figures",
-        "7.3 Multiplying and dividing with integers and decimals"
+        "7.3 Multiplying and dividing with integers and decimals",
+        "Chapter 7 Quiz"
       ]
     },
     "Chapter 8: Presenting and interpreting data 1": {
       "subtopics": [
         "8.1 Frequency tables and diagrams",
         "8.2 Dual and compound bar charts",
-        "8.3 Stem-and-leaf diagrams"
+        "8.3 Stem-and-leaf diagrams",
+        "Chapter 8 Quiz"
       ]
     },
     "Chapter 9: Functions and formulae": {
       "subtopics": [
         "9.1 Functions",
         "9.2 Constructing and using formulae",
-        "9.3 Changing the subject"
+        "9.3 Changing the subject",
+        "Chapter 9 Quiz"
       ]
     },
     "Chapter 10: Fractions": {
       "subtopics": [
         "10.1 Subtracting mixed numbers",
-        "10.2 Multiplying and dividing integers by fractions"
+        "10.2 Multiplying and dividing integers by fractions",
+        "Chapter 10 Quiz"
       ]
     },
     "Chapter 11: Length, area and volume": {
@@ -258,19 +289,22 @@
         "11.1 Converting between miles and kilometres",
         "11.2 Area of 2D shapes",
         "11.3 Volume of triangular prisms",
-        "11.4 Surface area of 3D shapes"
+        "11.4 Surface area of 3D shapes",
+        "Chapter 11 Quiz"
       ]
     },
     "Chapter 12: Probability 1": {
       "subtopics": [
         "12.1 Complementary events",
-        "12.2 Experimental probability"
+        "12.2 Experimental probability",
+        "Chapter 12 Quiz"
       ]
     },
     "Chapter 13: Calculations": {
       "subtopics": [
         "13.1 Order of operations",
-        "13.2 Simplifying calculations with decimals and fractions"
+        "13.2 Simplifying calculations with decimals and fractions",
+        "Chapter 13 Quiz"
       ]
     },
     "Chapter 14: Equations and inequalities": {
@@ -278,26 +312,30 @@
         "14.1 Solving equations with brackets and fractions",
         "14.2 Solving equations with unknowns on both sides",
         "14.3 Constructing equations",
-        "14.4 Inequalities"
+        "14.4 Inequalities",
+        "Chapter 14 Quiz"
       ]
     },
     "Chapter 15: Midpoints": {
       "subtopics": [
-        "15.1 Midpoint of a line segment"
+        "15.1 Midpoint of a line segment",
+        "Chapter 15 Quiz"
       ]
     },
     "Chapter 16: Fractions, decimals and percentages": {
       "subtopics": [
         "16.1 Recurring decimals",
         "16.2 Comparing fractions and decimals",
-        "16.3 Comparing fractions by converting to percentages"
+        "16.3 Comparing fractions by converting to percentages",
+        "Chapter 16 Quiz"
       ]
     },
     "Chapter 17: Presenting and interpreting data 2": {
       "subtopics": [
         "17.1 Pie charts",
         "17.2 Infographics",
-        "17.3 Trends and relationships"
+        "17.3 Trends and relationships",
+        "Chapter 17 Quiz"
       ]
     },
     "Chapter 18: Transformations": {
@@ -305,31 +343,36 @@
         "18.1 Translations",
         "18.2 Reflections",
         "18.3 Rotations",
-        "18.4 Enlargements"
+        "18.4 Enlargements",
+        "Chapter 18 Quiz"
       ]
     },
     "Chapter 19: Percentages": {
       "subtopics": [
-        "19.1 Percentage increase and decrease"
+        "19.1 Percentage increase and decrease",
+        "Chapter 19 Quiz"
       ]
     },
     "Chapter 20: Sequences": {
       "subtopics": [
         "20.1 Generating sequences",
-        "20.2 nth term rules"
+        "20.2 nth term rules",
+        "Chapter 20 Quiz"
       ]
     },
     "Chapter 21: Probability 2": {
       "subtopics": [
         "21.1 Lists and tree diagrams for combined events",
-        "21.2 Sample space diagrams and Venn diagrams"
+        "21.2 Sample space diagrams and Venn diagrams",
+        "Chapter 21 Quiz"
       ]
     },
     "Chapter 22: Ratio and proportion": {
       "subtopics": [
         "22.1 Relating ratio and proportion",
         "22.2 Simplifying and comparing ratios",
-        "22.3 Dividing a quantity into a ratio"
+        "22.3 Dividing a quantity into a ratio",
+        "Chapter 22 Quiz"
       ]
     },
     "Chapter 23: Relationships and graphs": {
@@ -337,21 +380,24 @@
         "23.1 Plotting graphs of linear functions",
         "23.2 Equation of a line",
         "23.3 Real-life graphs and functions",
-        "23.4 Drawing and comparing graphs"
+        "23.4 Drawing and comparing graphs",
+        "Chapter 23 Quiz"
       ]
     },
     "Chapter 24: Thinking statistically": {
       "subtopics": [
         "24.1 Comparing and using graphs",
         "24.2 Comparing distributions using measures of average and spread",
-        "24.3 Project"
+        "24.3 Project",
+        "Chapter 24 Quiz"
       ]
     },
     "Chapter 25: Accurate drawing": {
       "subtopics": [
         "25.1 Construction of triangles",
         "25.2 Constructing bisectors",
-        "25.3 Plans and elevations"
+        "25.3 Plans and elevations",
+        "Chapter 25 Quiz"
       ]
     }
   }

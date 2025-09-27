@@ -49,6 +49,7 @@ Output in sections with these headings exactly (use these headings so they can b
 TermNumber:
 WeekNumber:
 Main Topic:
+Grade:
 ELOs:
 Vocabulary:
 Day 1:
@@ -62,7 +63,7 @@ Remove empty lines (single newline only between headings and content) so the fin
     logger.debug("Prompt built successfully")
     return prompt
 
-def parse_output_to_dict(output, term, week, main_topic, num_days):
+def parse_output_to_dict(output, term, week, main_topic, num_days, grade_num):
     logger.debug("Parsing Ollama output to replacements dictionary")
     replacements = {}
     try:
@@ -71,7 +72,8 @@ def parse_output_to_dict(output, term, week, main_topic, num_days):
         replacements['{{TermNumber}}'] = term
         replacements['{{WeekNumber}}'] = week
         replacements['{{Main Topic}}'] = main_topic
-        logger.debug(f"Added user inputs: TermNumber={term}, WeekNumber={week}, Main Topic={main_topic}")
+        replacements['{{Grade}}'] = grade_num
+        logger.debug(f"Added user inputs: TermNumber={term}, WeekNumber={week}, Main Topic={main_topic}, Grade={grade_num}")
         # Parse AI-generated content
         m = re.search(r"ELOs:\s*(.*?)\n(?=Vocabulary:|Day 1:|$)", text, re.S)
         if m:
@@ -95,6 +97,7 @@ def parse_output_to_dict(output, term, week, main_topic, num_days):
             '{{TermNumber}}': term,
             '{{WeekNumber}}': week,
             '{{Main Topic}}': main_topic,
+            '{{Grade}}': grade_num,
             '{{ELOs}}': "Demonstrate understanding of key concepts.",
             '{{Vocabulary}}': "term1, term2"
         }
@@ -106,12 +109,12 @@ class LessonPlanner:
         self.model = model_name or config.get("ollama_model", "Lazysniper/HorizaEdu:latest")
         logger.info(f"LessonPlanner initialized with model: {self.model}")
 
-    def create_plan(self, grade, week, term, main_topic, subtopics, num_days=4):
+    def create_plan(self, grade, week, term, main_topic, subtopics, num_days=4, grade_num="Unknown"):
         logger.debug(f"Creating lesson plan for {num_days} days")
         try:
             prompt = build_prompt(grade, week, term, main_topic, subtopics, num_days)
             output = call_ollama(self.model, prompt, days=num_days)
-            replacements = parse_output_to_dict(output, term, week, main_topic, num_days)
+            replacements = parse_output_to_dict(output, term, week, main_topic, num_days, grade_num)
             logger.info("Lesson plan created successfully")
             return output, replacements
         except Exception as e:
