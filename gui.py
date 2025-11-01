@@ -243,7 +243,6 @@ class LessonPlannerApp(QtWidgets.QMainWindow):
         self.statusbar.showMessage("Preparing to generate lesson plans...", 5000)
         term = self.termInput.text().strip()
         week_input = self.weekInput.text().strip()
-        show_preview = self.previewCheckBox.isChecked()
         try:
             num_days = int(self.daysInput.text()) if self.daysInput.text().strip() else 4
             if num_days != 4:
@@ -277,11 +276,11 @@ class LessonPlannerApp(QtWidgets.QMainWindow):
         self.subtopics = subtopics
         self.main_topics = main_topics
         # Start worker thread
-        total_steps = num_plans * (2 if not show_preview else 1)  # 2 steps per week if uploading, 1 if preview
+        total_steps = num_plans * 2  # 2 steps per week (generation + upload)
         self.progress_dialog = QProgressDialog("Starting lesson plan generation...", "Cancel", 0, total_steps, self)
         self.progress_dialog.setWindowModality(Qt.WindowModal)
         self.progress_dialog.setMinimumDuration(0)  # Show immediately
-        self.worker = Worker(grade, grade_num, term, weeks, subtopics, main_topics, num_days, show_preview)
+        self.worker = Worker(grade, grade_num, term, weeks, subtopics, main_topics, num_days, False)  # Always upload without preview
         self.worker.progress.connect(self.update_progress)
         self.worker.result.connect(self.handle_generation_result)
         self.worker.error.connect(self.handle_error)
@@ -310,8 +309,7 @@ class LessonPlannerApp(QtWidgets.QMainWindow):
             'subtopics': subtopics,
             'main_topics': main_topics,
             'num_days': num_days,
-            'preview': self.previewCheckBox.isChecked(),
-            'upload': False
+            'upload': True  # Default to upload enabled
         }
         # Append to internal queue and create UI item
         self.queue.append(job)
@@ -545,7 +543,7 @@ class LessonPlannerApp(QtWidgets.QMainWindow):
         logger.info(f"Starting queued job {self._queue_index+1}/{len(self.queue)}: Term {job['term']} Weeks {job['weeks']}")
         # Start a Worker for this job
         creds = self._queue_creds if job.get('upload', False) else None
-        self.worker = Worker(job['grade'], job['grade_num'], job['term'], job['weeks'], job['subtopics'], job['main_topics'], job['num_days'], job['preview'], creds)
+        self.worker = Worker(job['grade'], job['grade_num'], job['term'], job['weeks'], job['subtopics'], job['main_topics'], job['num_days'], False, creds)  # Always set preview to False
         # connect worker progress to both main progress dialog and per-item progress
         self.worker.progress.connect(self.update_progress)
         self.worker.progress.connect(self._update_current_item_progress)
@@ -610,7 +608,6 @@ class LessonPlannerApp(QtWidgets.QMainWindow):
                     'subtopics': job.get('subtopics'),
                     'main_topics': job.get('main_topics'),
                     'num_days': job.get('num_days'),
-                    'preview': job.get('preview', False),
                     'upload': job.get('upload', False),
                     'cancelled': job.get('cancelled', False)
                 })
@@ -778,15 +775,7 @@ class LessonPlannerApp(QtWidgets.QMainWindow):
             logger.warning("No lesson plans available for upload")
             QMessageBox.warning(self, "No Plans", "Generate lesson plans first.")
             return
-        if self.previewCheckBox.isChecked():
-            resp = QMessageBox.question(
-                self, "Upload",
-                f"Upload {len(self.latest_results)} lesson plans to Google Docs?",
-                QMessageBox.Yes | QMessageBox.No
-            )
-            if resp != QMessageBox.Yes:
-                logger.info("Upload cancelled by user")
-                return
+
         try:
             creds = google_login()
             total_steps = len(self.weeks) * 2  # Total steps for generation + upload
