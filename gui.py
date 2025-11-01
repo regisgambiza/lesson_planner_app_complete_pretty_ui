@@ -1,9 +1,10 @@
+
 import logging
 import os
 import json
 import re
 from PyQt5 import QtWidgets, uic
-from PyQt5.QtWidgets import QMessageBox, QTreeWidgetItem, QProgressDialog
+from PyQt5.QtWidgets import QMessageBox, QTreeWidgetItem, QProgressDialog, QListWidgetItem, QProgressBar, QLabel
 from PyQt5.QtCore import QThread, pyqtSignal, Qt
 from planner import LessonPlanner, load_config
 from auth import google_login
@@ -56,7 +57,8 @@ class Worker(QThread):
     progress = pyqtSignal(int, int, str)  # Current, total, message
     result = pyqtSignal(list)  # List of (week, main_topic, output_text, replacements)
     error = pyqtSignal(str)  # Error message
-    upload_result = pyqtSignal(list)  # List of URLs
+    upload_result = pyqtSignal(list, list)  # List of URLs, list of failed weeks
+    task_complete = pyqtSignal(str)  # Signal for task completion (generation or upload)
 
     def __init__(self, grade, grade_num, term, weeks, subtopics, main_topics, num_days, show_preview, creds=None):
         super().__init__()
@@ -74,7 +76,7 @@ class Worker(QThread):
 
     def run(self):
         try:
-            total_steps = len(self.weeks)
+            total_steps = len(self.weeks) * (2 if not self.show_preview else 1)  # 2 steps per week if uploading, 1 if preview
             current_step = 0
             results = []
             main_topic = f"Combined: {', '.join(self.main_topics)}" if len(self.main_topics) > 1 else self.main_topics[0]
@@ -93,25 +95,35 @@ class Worker(QThread):
                 )
                 results.append((week, main_topic, output_text, replacements))
             self.result.emit(results)
+            self.task_complete.emit("generation")
+            if not self.show_preview:
+                self.upload(results)
         except Exception as e:
             logger.error(f"Worker error during generation: {e}")
             self.error.emit(str(e))
 
-    def upload(self):
+    def upload(self, results):
         try:
-            total_steps = len(self.weeks)
-            current_step = 0
+            total_steps = len(self.weeks) * 2  # Total steps for generation + upload
+            current_step = len(self.weeks)  # Start after generation steps
             urls = []
+            failed_weeks = []
             term_num = re.search(r'\d+', self.term).group(0) if re.search(r'\d+', self.term) else "Unknown"
-            for week, _, _, replacements in self.results:
+            for week, _, _, replacements in results:
                 current_step += 1
                 self.progress.emit(current_step, total_steps, f"Uploading plan for Week {week}")
                 new_name = f"Lesson Plan 2025-26 G.{self.grade_num} MATH - T{term_num} W{week}"
                 logger.debug(f"Constructed file name: {new_name}")
-                new_doc_id = duplicate_template(self.creds, LessonPlannerApp.TEMPLATE_DOC_ID, new_name)
-                replace_placeholders(self.creds, new_doc_id, replacements)
-                urls.append(f"https://docs.google.com/document/d/{new_doc_id}/edit")
-            self.upload_result.emit(urls)
+                try:
+                    new_doc_id = duplicate_template(self.creds, LessonPlannerApp.TEMPLATE_DOC_ID, new_name)
+                    replace_placeholders(self.creds, new_doc_id, replacements)
+                    urls.append(f"https://docs.google.com/document/d/{new_doc_id}/edit")
+                    logger.info(f"Successfully uploaded plan for Week {week}")
+                except Exception as e:
+                    logger.error(f"Failed to upload plan for Week {week}: {e}")
+                    failed_weeks.append(week)
+            self.upload_result.emit(urls, failed_weeks)
+            self.task_complete.emit("upload")
         except Exception as e:
             logger.error(f"Worker error during upload: {e}")
             self.error.emit(str(e))
@@ -129,7 +141,25 @@ class LessonPlannerApp(QtWidgets.QMainWindow):
             self.populate_topics_tree(topics)
             self.generateButton.clicked.connect(self.generate_plan)
             self.uploadButton.clicked.connect(self.upload_flow)
+            # Queue UI buttons
+            try:
+                self.addToQueueButton.clicked.connect(self.add_to_queue)
+                self.runQueueButton.clicked.connect(self.run_queue)
+            except Exception:
+                logger.debug("Queue buttons not found in UI; skipping connection")
+            # Initialize queue
+            self.queue = []  # list of job dicts
+            self._queue_processing = False
+            self._queue_index = 0
+            self.queued_run_results = []
+            # Initialize queue UI elements if not present
+            try:
+                self.queueStatusLabel.setText("Queue: idle")
+                self.queueProgressBar.setValue(0)
+            except Exception:
+                logger.debug("Queue status widgets not found")
             self.latest_results = []  # List of (week, main_topic, output_text, replacements)
+            self.progress_dialog = None  # Initialize progress dialog
             logger.info("LessonPlannerApp initialization complete")
         except Exception as e:
             logger.error(f"Failed to initialize LessonPlannerApp: {e}")
@@ -223,20 +253,215 @@ class LessonPlannerApp(QtWidgets.QMainWindow):
         self.subtopics = subtopics
         self.main_topics = main_topics
         # Start worker thread
-        self.progress_dialog = QProgressDialog("Generating lesson plans...", "Cancel", 0, num_plans, self)
+        total_steps = num_plans * (2 if not show_preview else 1)  # 2 steps per week if uploading, 1 if preview
+        self.progress_dialog = QProgressDialog("Starting lesson plan generation...", "Cancel", 0, total_steps, self)
         self.progress_dialog.setWindowModality(Qt.WindowModal)
+        self.progress_dialog.setMinimumDuration(0)  # Show immediately
         self.worker = Worker(grade, grade_num, term, weeks, subtopics, main_topics, num_days, show_preview)
         self.worker.progress.connect(self.update_progress)
         self.worker.result.connect(self.handle_generation_result)
         self.worker.error.connect(self.handle_error)
+        self.worker.task_complete.connect(self.handle_task_complete)
         self.worker.start()
 
+    def add_to_queue(self):
+        """Add the current inputs as a job to the queue (does not start processing)."""
+        logger.debug("Adding job to queue")
+        term = self.termInput.text().strip()
+        week_input = self.weekInput.text().strip()
+        try:
+            num_days = int(self.daysInput.text()) if self.daysInput.text().strip() else 4
+        except ValueError:
+            num_days = 4
+        weeks = parse_weeks(week_input)
+        subtopics, main_topics, grade, grade_num = self.get_selected_subtopics()
+        if not all([term, weeks, subtopics, main_topics, grade, grade_num]):
+            QMessageBox.warning(self, "Input Error", "Please fill all fields and select at least one subtopic before adding to the queue.")
+            return
+        job = {
+            'grade': grade,
+            'grade_num': grade_num,
+            'term': term,
+            'weeks': weeks,
+            'subtopics': subtopics,
+            'main_topics': main_topics,
+            'num_days': num_days,
+            'preview': self.previewCheckBox.isChecked()
+        }
+        self.queue.append(job)
+        # Add a readable, styled entry in the QListWidget
+        item_text = f"T{term} | G{grade_num} | Weeks: {','.join(map(str, weeks))} | Chapters: {len(main_topics)} | Subtopics: {len(subtopics)}"
+        try:
+            item = QListWidgetItem(item_text)
+            # initial style: blue text
+            item.setForeground(Qt.blue)
+            self.queueList.addItem(item)
+        except Exception:
+            logger.warning("Queue list widget not present in UI")
+        self.statusbar.showMessage("Job added to queue", 4000)
+
+    def run_queue(self):
+        """Start processing all queued jobs sequentially."""
+        logger.debug("Run queue requested")
+        if not self.queue:
+            QMessageBox.information(self, "Queue Empty", "No jobs in the queue. Add jobs before running the queue.")
+            return
+        # Ask whether to upload after generation (applies to jobs that have preview=False)
+        upload_after = QMessageBox.question(self, "Upload after generation?", "Upload generated plans to Google Docs after generation when possible?", QMessageBox.Yes | QMessageBox.No) == QMessageBox.Yes
+        creds = None
+        if upload_after:
+            try:
+                creds = google_login()
+            except Exception as e:
+                logger.error(f"Google login failed before running queue: {e}")
+                QMessageBox.critical(self, "Google Login Failed", f"Could not obtain Google credentials: {e}")
+                return
+        # Disable UI controls while queue runs
+        self.generateButton.setEnabled(False)
+        self.uploadButton.setEnabled(False)
+        self.addToQueueButton.setEnabled(False)
+        self.runQueueButton.setEnabled(False)
+        self._queue_processing = True
+        self._queue_index = 0
+        self._queue_creds = creds
+        self._queue_upload = upload_after
+        self.queued_run_results = []
+        # Initialize queue progress UI
+        try:
+            self.queueStatusLabel.setText(f"Queue: running ({len(self.queue)} job(s))")
+            self.queueProgressBar.setValue(0)
+        except Exception:
+            pass
+        # Start first job
+        self.start_next_queue_job()
+
+    def start_next_queue_job(self):
+        if self._queue_index >= len(self.queue):
+            # Finished all jobs
+            self._queue_processing = False
+            self.generateButton.setEnabled(True)
+            self.uploadButton.setEnabled(True)
+            self.addToQueueButton.setEnabled(True)
+            self.runQueueButton.setEnabled(True)
+            self.queue.clear()
+            try:
+                self.queueList.clear()
+            except Exception:
+                pass
+            try:
+                self.queueStatusLabel.setText("Queue: idle")
+                self.queueProgressBar.setValue(100)
+            except Exception:
+                pass
+            QMessageBox.information(self, "Queue Finished", "All queued jobs have completed.")
+            return
+        job = self.queue[self._queue_index]
+        logger.info(f"Starting queued job {self._queue_index+1}/{len(self.queue)}: Term {job['term']} Weeks {job['weeks']}")
+        # Start a Worker for this job
+        creds = self._queue_creds if self._queue_upload else None
+        self.worker = Worker(job['grade'], job['grade_num'], job['term'], job['weeks'], job['subtopics'], job['main_topics'], job['num_days'], job['preview'], creds)
+        self.worker.progress.connect(self.update_progress)
+        self.worker.result.connect(self._append_queue_results)
+        self.worker.error.connect(self.handle_error)
+        self.worker.task_complete.connect(self._on_queue_task_complete)
+        # Run in thread
+        self.worker.start()
+        # Update queue list item to show running
+        try:
+            item = self.queueList.item(self._queue_index)
+            if item:
+                item.setText("⏳ " + item.text())
+                item.setForeground(Qt.darkYellow)
+        except Exception:
+            pass
+
+    def _append_queue_results(self, results):
+        # results is a list of tuples for the job
+        logger.debug(f"Appending results from queued job: {len(results)} plan(s)")
+        self.queued_run_results.extend(results)
+        # If preview is on, append to outputText for immediate viewing
+        # Use the job's preview flag: preview behaviour is handled by Worker and show previews when requested
+        preview = self.previewCheckBox.isChecked()
+        # If current queued job had preview True, Worker will have emitted results and not uploaded.
+        if preview:
+            preview_text = ""
+            for week, main_topic, output_text, _ in results:
+                preview_text += f"=== Queued Job Result - Week {week} ===\n{output_text}\n\n"
+            current = self.outputText.toPlainText()
+            self.outputText.setPlainText(current + "\n" + preview_text if current else preview_text)
+
+    def _on_queue_task_complete(self, task_type):
+        logger.debug(f"Queued job {self._queue_index+1} task_complete received: {task_type}")
+        sender = self.sender()
+        # Decide when a job is fully complete:
+        # - If task_type == 'upload' -> job finished
+        # - If task_type == 'generation' and worker.show_preview is True -> job finished
+        job_finished = False
+        try:
+            worker_obj = sender
+            show_preview = getattr(worker_obj, 'show_preview', False)
+            if task_type == 'upload':
+                job_finished = True
+            elif task_type == 'generation' and show_preview:
+                job_finished = True
+        except Exception:
+            # Fallback: treat generation as finished
+            if task_type == 'generation':
+                job_finished = True
+
+        if job_finished:
+            # Mark as done in the list widget (if present)
+            try:
+                item = self.queueList.item(self._queue_index)
+                if item:
+                    text = item.text()
+                    # Remove running prefix if present
+                    if text.startswith('⏳ '):
+                        text = text[2:]
+                    item.setText('✅ ' + text)
+                    item.setForeground(Qt.darkGreen)
+            except Exception:
+                pass
+            # Advance index and update overall progress
+            self._queue_index += 1
+            # update queue progress bar
+            try:
+                total_jobs = max(1, len(self.queue))
+                done = self._queue_index
+                percent = int((done / total_jobs) * 100)
+                self.queueProgressBar.setValue(percent)
+                self.queueStatusLabel.setText(f"Queue: {done}/{total_jobs} completed")
+            except Exception:
+                pass
+            # Continue to next job
+            if self._queue_index < len(self.queue):
+                self.start_next_queue_job()
+            else:
+                # Re-enable UI and finalize
+                self.generateButton.setEnabled(True)
+                self.uploadButton.setEnabled(True)
+                self.addToQueueButton.setEnabled(True)
+                self.runQueueButton.setEnabled(True)
+                try:
+                    self.queueStatusLabel.setText('Queue: idle')
+                    self.queueProgressBar.setValue(100)
+                except Exception:
+                    pass
+                QMessageBox.information(self, "Queue Finished", "All queued jobs have completed.")
+                # Clear queue data
+                self.queue.clear()
+                try:
+                    self.queueList.clear()
+                except Exception:
+                    pass
+        else:
+            logger.debug("Job not yet finished; waiting for upload or final generation step")
+
     def update_progress(self, current, total, message):
-        self.progress_dialog.setValue(current)
-        self.progress_dialog.setLabelText(message)
-        self.statusbar.showMessage(message, 5000)
-        if current >= total:
-            self.progress_dialog.close()
+        if self.progress_dialog is not None:
+            self.progress_dialog.setValue(current)
+            self.progress_dialog.setLabelText(message)
+            self.statusbar.showMessage(message, 5000)
 
     def handle_generation_result(self, results):
         self.latest_results = results
@@ -250,14 +475,20 @@ class LessonPlannerApp(QtWidgets.QMainWindow):
                 self, "Generated",
                 f"Generated {len(results)} lesson plans. Previewed below. Use 'Upload to Google Docs' to create docs."
             )
-        else:
-            self.upload_flow()
+        # Progress dialog closes via task_complete signal
 
     def handle_error(self, error_message):
-        self.progress_dialog.close()
-        logger.error(f"Generation failed: {error_message}")
-        self.statusbar.showMessage("Generation failed!", 5000)
-        QMessageBox.critical(self, "Generation Failed", f"An error occurred: {error_message}")
+        logger.error(f"Task failed: {error_message}")
+        self.statusbar.showMessage("Task failed!", 5000)
+        QMessageBox.critical(self, "Task Failed", f"An error occurred: {error_message}")
+
+    def handle_task_complete(self, task_type):
+        if task_type == "upload" or (task_type == "generation" and self.previewCheckBox.isChecked()):
+            if self.progress_dialog is not None:
+                self.progress_dialog.close()
+                self.progress_dialog = None
+        if task_type == "generation" and not self.previewCheckBox.isChecked():
+            self.upload_flow()
 
     def upload_flow(self):
         logger.debug("Starting upload flow")
@@ -265,32 +496,40 @@ class LessonPlannerApp(QtWidgets.QMainWindow):
             logger.warning("No lesson plans available for upload")
             QMessageBox.warning(self, "No Plans", "Generate lesson plans first.")
             return
-        resp = QMessageBox.question(
-            self, "Upload",
-            f"Upload {len(self.latest_results)} lesson plans to Google Docs?",
-            QMessageBox.Yes | QMessageBox.No
-        )
-        if resp != QMessageBox.Yes:
-            logger.info("Upload cancelled by user")
-            return
+        if self.previewCheckBox.isChecked():
+            resp = QMessageBox.question(
+                self, "Upload",
+                f"Upload {len(self.latest_results)} lesson plans to Google Docs?",
+                QMessageBox.Yes | QMessageBox.No
+            )
+            if resp != QMessageBox.Yes:
+                logger.info("Upload cancelled by user")
+                return
         try:
             creds = google_login()
+            total_steps = len(self.weeks) * 2  # Total steps for generation + upload
+            if not self.progress_dialog:  # Reuse or create new dialog
+                self.progress_dialog = QProgressDialog("Starting upload to Google Docs...", "Cancel", len(self.weeks), total_steps, self)
+                self.progress_dialog.setWindowModality(Qt.WindowModal)
+                self.progress_dialog.setMinimumDuration(0)
             self.worker = Worker(self.grade, self.grade_num, self.term, self.weeks, self.subtopics, self.main_topics, 4, self.previewCheckBox.isChecked(), creds)
-            self.worker.results = self.latest_results
-            self.progress_dialog = QProgressDialog("Uploading lesson plans...", "Cancel", 0, len(self.latest_results), self)
-            self.progress_dialog.setWindowModality(Qt.WindowModal)
             self.worker.progress.connect(self.update_progress)
             self.worker.upload_result.connect(self.handle_upload_result)
             self.worker.error.connect(self.handle_error)
-            self.worker.upload()
+            self.worker.task_complete.connect(self.handle_task_complete)
+            self.worker.upload(self.latest_results)
         except Exception as e:
             logger.error(f"Upload initialization failed: {e}")
             self.statusbar.showMessage("Upload failed!", 5000)
             QMessageBox.critical(self, "Upload Failed", f"An error occurred: {e}")
 
-    def handle_upload_result(self, urls):
-        self.progress_dialog.close()
-        self.statusbar.showMessage("Upload successful!", 5000)
-        url_list = "\n".join(urls)
-        QMessageBox.information(self, "Done", f"Uploaded {len(urls)} documents to Google Docs:\n{url_list}")
-        logger.info(f"Upload successful, document URLs:\n{url_list}")
+    def handle_upload_result(self, urls, failed_weeks):
+        if self.progress_dialog is not None:
+            self.progress_dialog.close()
+            self.progress_dialog = None
+        self.statusbar.showMessage("Upload completed!", 5000)
+        message = f"Uploaded {len(urls)} documents to Google Docs:\n{'\n'.join(urls)}"
+        if failed_weeks:
+            message += f"\nFailed to upload for Week(s): {', '.join(map(str, failed_weeks))}"
+        QMessageBox.information(self, "Upload Result", message)
+        logger.info(f"Upload completed, document URLs: {urls}, Failed weeks: {failed_weeks}")

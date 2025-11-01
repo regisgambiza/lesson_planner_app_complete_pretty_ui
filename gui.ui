@@ -6,8 +6,8 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>1000</width>
-    <height>750</height>
+    <width>1250</width>
+    <height>1000</height>
    </rect>
   </property>
   <property name="minimumSize">
@@ -217,8 +217,51 @@
         </property>
        </widget>
       </item>
+            <item>
+             <widget class="QPushButton" name="addToQueueButton">
+                <property name="text"><string>➕ Add to Queue</string></property>
+             </widget>
+            </item>
+            <item>
+             <widget class="QPushButton" name="runQueueButton">
+                <property name="text"><string>▶ Run Queue</string></property>
+             </widget>
+            </item>
      </layout>
     </item>
+        <item>
+         <widget class="QListWidget" name="queueList">
+            <property name="minimumSize">
+             <size>
+                <width>200</width>
+                <height>120</height>
+             </size>
+            </property>
+            <property name="toolTip"><string>Queued lesson generation jobs</string></property>
+         </widget>
+        </item>
+      <item>
+       <layout class="QHBoxLayout" name="queueStatusLayout">
+        <item>
+         <widget class="QLabel" name="queueStatusLabel">
+         <property name="text"><string>Queue: idle</string></property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QProgressBar" name="queueProgressBar">
+         <property name="minimum">
+          <number>0</number>
+         </property>
+         <property name="maximum">
+          <number>100</number>
+         </property>
+         <property name="value">
+          <number>0</number>
+         </property>
+         </widget>
+        </item>
+       </layout>
+      </item>
     <item>
      <widget class="QPlainTextEdit" name="outputText">
       <property name="readOnly">

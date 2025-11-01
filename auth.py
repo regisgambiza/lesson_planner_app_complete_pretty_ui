@@ -1,67 +1,48 @@
 import logging
-import os
-import json
 from google_auth_oauthlib.flow import InstalledAppFlow
 from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
+import os.path
+import json
 
-# Configure logging
-logging.basicConfig(
-    level=logging.DEBUG,
-    format='%(asctime)s - %(levelname)s - %(module)s - %(message)s',
-    handlers=[
-        logging.FileHandler('lesson_planner.log', encoding='utf-8'),
-        logging.StreamHandler()
-    ]
-)
 logger = logging.getLogger(__name__)
 
-SCOPES = ["https://www.googleapis.com/auth/drive", "https://www.googleapis.com/auth/documents"]
-
-def load_config(filename="config.json"):
-    logger.debug(f"Attempting to load config from {filename}")
-    try:
-        if not os.path.exists(filename):
-            logger.error(f"Config file {filename} not found")
-            raise FileNotFoundError(f"{filename} not found")
-        with open(filename, "r", encoding="utf-8") as f:
-            config = json.load(f)
-            logger.info(f"Successfully loaded config from {filename}")
-            return config
-    except Exception as e:
-        logger.error(f"Error loading config: {e}")
-        return {"ollama_model": "Lazysniper/HorizaEdu:latest", "ollama_api_url": "http://localhost:11434/api/generate", "ollama_timeout": 60}
-
-def google_login(credentials_path="credentials.json", token_path="token.json"):
-    logger.debug(f"Attempting Google authentication with credentials file: {credentials_path}, token file: {token_path}")
+def google_login():
+    logger.debug("Starting Google login process")
+    SCOPES = [
+        'https://www.googleapis.com/auth/documents',
+        'https://www.googleapis.com/auth/drive'
+    ]
     creds = None
     try:
-        # Check if token.json exists and load credentials
-        if os.path.exists(token_path):
-            logger.debug(f"Found existing token file: {token_path}")
-            creds = Credentials.from_authorized_user_file(token_path, SCOPES)
-            logger.debug("Loaded credentials from token.json")
-        
-        # If no valid credentials, or token is invalid, run OAuth flow
+        # Load existing credentials
+        if os.path.exists('token.json'):
+            logger.debug("Loading credentials from token.json")
+            creds = Credentials.from_authorized_user_file('token.json', SCOPES)
+
+            # 🔍 Check if scopes are missing
+            if not creds or not creds.valid or not set(SCOPES).issubset(set(creds.scopes or [])):
+                logger.warning("Token scopes missing or invalid, forcing new login")
+                creds = None
+
+        # Refresh or re-authenticate if needed
         if not creds or not creds.valid:
+            logger.debug("Credentials invalid or not found, refreshing or re-authenticating")
             if creds and creds.expired and creds.refresh_token:
-                logger.debug("Refreshing expired token")
+                logger.debug("Refreshing expired credentials")
                 creds.refresh(Request())
             else:
-                logger.debug("No valid token found, initiating OAuth flow")
-                if not os.path.exists(credentials_path):
-                    logger.error(f"Credentials file {credentials_path} not found")
-                    raise FileNotFoundError(f"Credentials file {credentials_path} not found. Ensure it's in the project directory.")
-                flow = InstalledAppFlow.from_client_secrets_file(credentials_path, SCOPES)
+                logger.debug("Running OAuth flow for new credentials")
+                flow = InstalledAppFlow.from_client_secrets_file('credentials.json', SCOPES)
                 creds = flow.run_local_server(port=0)
-                logger.debug("OAuth flow completed, saving token")
-                # Save the credentials for future use
-                with open(token_path, 'w', encoding='utf-8') as token_file:
-                    token_file.write(creds.to_json())
-                logger.info(f"Saved new token to {token_path}")
-        
-        logger.info("Google authentication successful")
+
+            # Save new credentials
+            logger.debug(f"Saving credentials to token.json with scopes: {creds.scopes}")
+            with open('token.json', 'w') as token:
+                token.write(creds.to_json())
+
+        logger.info(f"Google login successful, credentials obtained with scopes: {creds.scopes}")
         return creds
     except Exception as e:
-        logger.error(f"Authentication failed: {e}")
-        raise Exception(f"Authentication failed: {e}")
+        logger.error(f"Failed to authenticate with Google: {e}")
+        raise
