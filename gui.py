@@ -227,17 +227,9 @@ class LessonPlannerApp(QtWidgets.QMainWindow):
                         sub_item = chapter_item.child(k)
                         if sub_item.checkState(0):
                             chapter_subtopics.append(sub_item.text(0))
-                        if chapter_subtopics:
-                            # if any subtopics in this chapter are selected, record the main topic and subtopics
-                            main_topics.append(chapter_item.text(0))
-                            subtopics.extend(chapter_subtopics)
-                            # ensure grade corresponds to the grade that contains the selected subtopics
-                            try:
-                                grade = grade_item.text(0)
-                                grade_num = re.search(r'\d+', grade).group(0) if re.search(r'\d+', grade) else "Unknown"
-                            except Exception:
-                                grade = grade or None
-                            logger.debug(f"Detected grade from selection: {grade} ({grade_num})")
+                    if chapter_subtopics:
+                        main_topics.append(chapter_item.text(0))
+                        subtopics.extend(chapter_subtopics)
             if main_topics:
                 logger.info(f"Multiple chapters selected: {main_topics}")
             logger.info(f"Selected subtopics: {subtopics}, Main Topics: {main_topics}, Grade: {grade}, Grade Number: {grade_num}")
@@ -319,8 +311,7 @@ class LessonPlannerApp(QtWidgets.QMainWindow):
             'main_topics': main_topics,
             'num_days': num_days,
             'preview': self.previewCheckBox.isChecked(),
-            # Default to upload selected so users get Google Docs by default
-            'upload': True
+            'upload': False
         }
         # Append to internal queue and create UI item
         self.queue.append(job)
@@ -580,16 +571,6 @@ class LessonPlannerApp(QtWidgets.QMainWindow):
                 refs['status'].setText(message)
         except Exception:
             pass
-
-    def _on_item_upload_toggled(self, job, state):
-        """Handler for per-item upload checkbox state changes."""
-        try:
-            job['upload'] = bool(state)
-            logger.debug(f"Per-item upload toggled: {job.get('term')} upload={job['upload']}")
-            # update saved queue
-            self.save_queue()
-        except Exception as e:
-            logger.error(f"Failed to toggle per-item upload: {e}")
 
     def save_queue(self):
         """Persist the queue to disk as JSON."""
