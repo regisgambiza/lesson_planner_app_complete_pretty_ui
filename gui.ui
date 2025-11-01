@@ -227,6 +227,11 @@
                 <property name="text"><string>▶ Run Queue</string></property>
              </widget>
             </item>
+         <item>
+          <widget class="QPushButton" name="stopQueueButton">
+           <property name="text"><string>⏹ Stop Queue</string></property>
+          </widget>
+         </item>
      </layout>
     </item>
         <item>

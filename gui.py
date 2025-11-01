@@ -4,8 +4,9 @@ import os
 import json
 import re
 from PyQt5 import QtWidgets, uic
-from PyQt5.QtWidgets import QMessageBox, QTreeWidgetItem, QProgressDialog, QListWidgetItem, QProgressBar, QLabel
-from PyQt5.QtCore import QThread, pyqtSignal, Qt
+from PyQt5.QtWidgets import QMessageBox, QTreeWidgetItem, QProgressDialog, QListWidgetItem, QProgressBar, QLabel, QWidget, QHBoxLayout, QVBoxLayout, QCheckBox, QPushButton
+from PyQt5.QtCore import QThread, pyqtSignal, Qt, QSize
+from PyQt5.QtGui import QIcon, QFont
 from planner import LessonPlanner, load_config
 from auth import google_login
 from gdocs import duplicate_template, replace_placeholders
@@ -73,6 +74,7 @@ class Worker(QThread):
         self.creds = creds
         self.config = load_config()
         self.model = self.config.get("ollama_model", "gpt-oss:20b")
+        self._cancelled = False
 
     def run(self):
         try:
@@ -81,6 +83,9 @@ class Worker(QThread):
             results = []
             main_topic = f"Combined: {', '.join(self.main_topics)}" if len(self.main_topics) > 1 else self.main_topics[0]
             for week in self.weeks:
+                if self._cancelled:
+                    logger.info("Worker cancelled during generation loop")
+                    break
                 current_step += 1
                 self.progress.emit(current_step, total_steps, f"Generating plan for Week {week}")
                 # Slice subtopics for this week
@@ -96,7 +101,7 @@ class Worker(QThread):
                 results.append((week, main_topic, output_text, replacements))
             self.result.emit(results)
             self.task_complete.emit("generation")
-            if not self.show_preview:
+            if not self.show_preview and not self._cancelled:
                 self.upload(results)
         except Exception as e:
             logger.error(f"Worker error during generation: {e}")
@@ -110,9 +115,17 @@ class Worker(QThread):
             failed_weeks = []
             term_num = re.search(r'\d+', self.term).group(0) if re.search(r'\d+', self.term) else "Unknown"
             for week, _, _, replacements in results:
+                if self._cancelled:
+                    logger.info("Worker cancelled during upload loop")
+                    break
                 current_step += 1
                 self.progress.emit(current_step, total_steps, f"Uploading plan for Week {week}")
-                new_name = f"Lesson Plan 2025-26 G.{self.grade_num} MATH - T{term_num} W{week}"
+                # Ensure grade number is numeric if possible for naming
+                grade_display = self.grade_num
+                m = re.search(r'\d+', str(grade_display))
+                if m:
+                    grade_display = m.group(0)
+                new_name = f"Lesson Plan 2025-26 G.{grade_display} MATH - T{term_num} W{week}"
                 logger.debug(f"Constructed file name: {new_name}")
                 try:
                     new_doc_id = duplicate_template(self.creds, LessonPlannerApp.TEMPLATE_DOC_ID, new_name)
@@ -127,6 +140,11 @@ class Worker(QThread):
         except Exception as e:
             logger.error(f"Worker error during upload: {e}")
             self.error.emit(str(e))
+
+    def cancel(self):
+        """Request cancellation of this worker. Long-running operations should check self._cancelled."""
+        logger.debug("Worker cancel requested")
+        self._cancelled = True
 
 class LessonPlannerApp(QtWidgets.QMainWindow):
     TEMPLATE_DOC_ID = "12e6qwrMHyWA0wE_xoC_TbP_s0GisJ5Ta9Zi9sh7bf64"
@@ -145,6 +163,7 @@ class LessonPlannerApp(QtWidgets.QMainWindow):
             try:
                 self.addToQueueButton.clicked.connect(self.add_to_queue)
                 self.runQueueButton.clicked.connect(self.run_queue)
+                self.stopQueueButton.clicked.connect(self.cancel_queue)
             except Exception:
                 logger.debug("Queue buttons not found in UI; skipping connection")
             # Initialize queue
@@ -158,6 +177,11 @@ class LessonPlannerApp(QtWidgets.QMainWindow):
                 self.queueProgressBar.setValue(0)
             except Exception:
                 logger.debug("Queue status widgets not found")
+            # Load persisted queue if present
+            try:
+                self.load_queue()
+            except Exception as e:
+                logger.debug(f"No persisted queue or failed to load: {e}")
             self.latest_results = []  # List of (week, main_topic, output_text, replacements)
             self.progress_dialog = None  # Initialize progress dialog
             logger.info("LessonPlannerApp initialization complete")
@@ -203,9 +227,17 @@ class LessonPlannerApp(QtWidgets.QMainWindow):
                         sub_item = chapter_item.child(k)
                         if sub_item.checkState(0):
                             chapter_subtopics.append(sub_item.text(0))
-                    if chapter_subtopics:
-                        main_topics.append(chapter_item.text(0))
-                        subtopics.extend(chapter_subtopics)
+                        if chapter_subtopics:
+                            # if any subtopics in this chapter are selected, record the main topic and subtopics
+                            main_topics.append(chapter_item.text(0))
+                            subtopics.extend(chapter_subtopics)
+                            # ensure grade corresponds to the grade that contains the selected subtopics
+                            try:
+                                grade = grade_item.text(0)
+                                grade_num = re.search(r'\d+', grade).group(0) if re.search(r'\d+', grade) else "Unknown"
+                            except Exception:
+                                grade = grade or None
+                            logger.debug(f"Detected grade from selection: {grade} ({grade_num})")
             if main_topics:
                 logger.info(f"Multiple chapters selected: {main_topics}")
             logger.info(f"Selected subtopics: {subtopics}, Main Topics: {main_topics}, Grade: {grade}, Grade Number: {grade_num}")
@@ -286,19 +318,120 @@ class LessonPlannerApp(QtWidgets.QMainWindow):
             'subtopics': subtopics,
             'main_topics': main_topics,
             'num_days': num_days,
-            'preview': self.previewCheckBox.isChecked()
+            'preview': self.previewCheckBox.isChecked(),
+            # Default to upload selected so users get Google Docs by default
+            'upload': True
         }
+        # Append to internal queue and create UI item
         self.queue.append(job)
-        # Add a readable, styled entry in the QListWidget
-        item_text = f"T{term} | G{grade_num} | Weeks: {','.join(map(str, weeks))} | Chapters: {len(main_topics)} | Subtopics: {len(subtopics)}"
         try:
-            item = QListWidgetItem(item_text)
-            # initial style: blue text
-            item.setForeground(Qt.blue)
-            self.queueList.addItem(item)
+            self._add_queue_item_widget(job)
+        except Exception as e:
+            logger.warning(f"Failed to add queue widget: {e}")
+        # Clear selections in the topic tree after adding
+        try:
+            root = self.topicTree.invisibleRootItem()
+            for i in range(root.childCount()):
+                grade_item = root.child(i)
+                for j in range(grade_item.childCount()):
+                    chapter_item = grade_item.child(j)
+                    for k in range(chapter_item.childCount()):
+                        chapter_item.child(k).setCheckState(0, 0)
         except Exception:
-            logger.warning("Queue list widget not present in UI")
+            pass
+        self.save_queue()
         self.statusbar.showMessage("Job added to queue", 4000)
+
+    def _add_queue_item_widget(self, job, add_to_internal=False):
+        """Create a QListWidgetItem with a custom widget showing upload toggle, progress and status."""
+        item_text = f"T{job['term']} | G{job['grade_num']} | Weeks: {','.join(map(str, job['weeks']))} | Chapters: {len(job['main_topics'])} | Subtopics: {len(job['subtopics'])}"
+        item = QListWidgetItem()
+        # Create compact widget: title (bold, larger) | upload checkbox | cancel button
+        widget = QWidget()
+        outer = QHBoxLayout()
+        outer.setContentsMargins(6, 6, 6, 6)
+        outer.setSpacing(8)
+
+        title = QLabel(item_text)
+        # Bigger font and stretch
+        f = QFont()
+        f.setPointSize(10)
+        f.setBold(True)
+        title.setFont(f)
+        title.setWordWrap(False)
+        title.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Preferred)
+
+        # small progress + status on right
+        right_v = QVBoxLayout()
+        right_v.setSpacing(4)
+
+        status = QLabel("idle")
+        status.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        status.setStyleSheet('color: #555')
+
+        progress = QProgressBar()
+        progress.setMinimum(0)
+        progress.setMaximum(100)
+        progress.setValue(0)
+        progress.setFixedHeight(12)
+        progress.setTextVisible(False)
+
+        # Upload checkbox
+        upload_cb = QCheckBox()
+        upload_cb.setChecked(bool(job.get('upload', False)))
+        upload_cb.setToolTip('Upload this job to Google Docs')
+        upload_cb.stateChanged.connect(lambda state, j=job: self._on_item_upload_toggled(j, state))
+
+        # Cancel button for this item
+        cancel_btn = QPushButton()
+        cancel_btn.setIcon(QIcon())
+        cancel_btn.setText('⏹')
+        cancel_btn.setFixedSize(QSize(28, 24))
+        cancel_btn.setToolTip('Cancel this job')
+        def on_cancel_clicked(_checked=False, item_job=job, it=item):
+            # mark cancelled in job and update UI
+            item_job['cancelled'] = True
+            self.save_queue()
+            refs = getattr(it, '_widget_refs', None)
+            if refs:
+                refs['status'].setText('cancelled')
+                refs['title'].setStyleSheet('color: #a00')
+            # if this is the current running job, cancel worker
+            if getattr(self, '_queue_index', None) is not None and self._queue_index < len(self.queue) and self.queue[self._queue_index] is item_job:
+                try:
+                    if hasattr(self, 'worker') and self.worker is not None:
+                        self.worker.cancel()
+                except Exception:
+                    pass
+
+        cancel_btn.clicked.connect(on_cancel_clicked)
+
+        # Build layouts
+        outer.addWidget(title)
+        outer.addWidget(upload_cb)
+        right_v.addWidget(status)
+        right_v.addWidget(progress)
+        outer.addLayout(right_v)
+        outer.addWidget(cancel_btn)
+
+        widget.setLayout(outer)
+
+        # Store widget refs on item via setData
+        item.setData(Qt.UserRole, job)
+        self.queueList.addItem(item)
+        self.queueList.setItemWidget(item, widget)
+        # Ensure the QListWidget reserves enough space for the custom widget
+        try:
+            widget.setMinimumHeight(56)
+            item.setSizeHint(widget.sizeHint())
+        except Exception:
+            pass
+        # Save widget refs for easy access
+        try:
+            item._widget_refs = {'title': title, 'upload_cb': upload_cb, 'status': status, 'progress': progress, 'cancel_btn': cancel_btn}
+        except Exception:
+            pass
+        return item
 
     def run_queue(self):
         """Start processing all queued jobs sequentially."""
@@ -306,16 +439,22 @@ class LessonPlannerApp(QtWidgets.QMainWindow):
         if not self.queue:
             QMessageBox.information(self, "Queue Empty", "No jobs in the queue. Add jobs before running the queue.")
             return
-        # Ask whether to upload after generation (applies to jobs that have preview=False)
-        upload_after = QMessageBox.question(self, "Upload after generation?", "Upload generated plans to Google Docs after generation when possible?", QMessageBox.Yes | QMessageBox.No) == QMessageBox.Yes
+        # Determine if any job requires upload; we'll attempt login if needed
         creds = None
-        if upload_after:
+        any_uploads = any(job.get('upload', False) for job in self.queue)
+        if any_uploads:
             try:
                 creds = google_login()
             except Exception as e:
                 logger.error(f"Google login failed before running queue: {e}")
-                QMessageBox.critical(self, "Google Login Failed", f"Could not obtain Google credentials: {e}")
-                return
+                # Ask user whether to continue without uploads or abort
+                resp = QMessageBox.question(self, "Google Login Failed", "Google login failed. Continue without uploading (uploads will be skipped) or cancel the queue?", QMessageBox.Yes | QMessageBox.No)
+                if resp == QMessageBox.Yes:
+                    # disable uploads for all jobs
+                    for job in self.queue:
+                        job['upload'] = False
+                else:
+                    return
         # Disable UI controls while queue runs
         self.generateButton.setEnabled(False)
         self.uploadButton.setEnabled(False)
@@ -324,7 +463,7 @@ class LessonPlannerApp(QtWidgets.QMainWindow):
         self._queue_processing = True
         self._queue_index = 0
         self._queue_creds = creds
-        self._queue_upload = upload_after
+        self._queue_upload = True if creds else False
         self.queued_run_results = []
         # Initialize queue progress UI
         try:
@@ -336,6 +475,20 @@ class LessonPlannerApp(QtWidgets.QMainWindow):
         self.start_next_queue_job()
 
     def start_next_queue_job(self):
+        # Skip cancelled jobs
+        while self._queue_index < len(self.queue) and self.queue[self._queue_index].get('cancelled'):
+            # mark UI if present
+            try:
+                item = self.queueList.item(self._queue_index)
+                if item:
+                    refs = getattr(item, '_widget_refs', None)
+                    if refs:
+                        refs['status'].setText('cancelled')
+                        refs['title'].setStyleSheet('color: #a00')
+            except Exception:
+                pass
+            self._queue_index += 1
+
         if self._queue_index >= len(self.queue):
             # Finished all jobs
             self._queue_processing = False
@@ -358,9 +511,11 @@ class LessonPlannerApp(QtWidgets.QMainWindow):
         job = self.queue[self._queue_index]
         logger.info(f"Starting queued job {self._queue_index+1}/{len(self.queue)}: Term {job['term']} Weeks {job['weeks']}")
         # Start a Worker for this job
-        creds = self._queue_creds if self._queue_upload else None
+        creds = self._queue_creds if job.get('upload', False) else None
         self.worker = Worker(job['grade'], job['grade_num'], job['term'], job['weeks'], job['subtopics'], job['main_topics'], job['num_days'], job['preview'], creds)
+        # connect worker progress to both main progress dialog and per-item progress
         self.worker.progress.connect(self.update_progress)
+        self.worker.progress.connect(self._update_current_item_progress)
         self.worker.result.connect(self._append_queue_results)
         self.worker.error.connect(self.handle_error)
         self.worker.task_complete.connect(self._on_queue_task_complete)
@@ -370,8 +525,15 @@ class LessonPlannerApp(QtWidgets.QMainWindow):
         try:
             item = self.queueList.item(self._queue_index)
             if item:
-                item.setText("⏳ " + item.text())
-                item.setForeground(Qt.darkYellow)
+                # update widget status
+                refs = getattr(item, '_widget_refs', None)
+                if refs:
+                    refs['status'].setText('running')
+                    refs['progress'].setValue(0)
+                    refs['title'].setStyleSheet('color: #d09a00')
+                else:
+                    item.setText("⏳ " + item.text())
+                    item.setForeground(Qt.darkYellow)
         except Exception:
             pass
 
@@ -381,14 +543,130 @@ class LessonPlannerApp(QtWidgets.QMainWindow):
         self.queued_run_results.extend(results)
         # If preview is on, append to outputText for immediate viewing
         # Use the job's preview flag: preview behaviour is handled by Worker and show previews when requested
-        preview = self.previewCheckBox.isChecked()
-        # If current queued job had preview True, Worker will have emitted results and not uploaded.
+        # Use the job's preview flag: preview behaviour is handled by Worker and show previews when requested
+        # Determine the job that just finished (self._queue_index)
+        job_idx = self._queue_index
+        job = None
+        try:
+            job = self.queue[job_idx]
+        except Exception:
+            job = None
+        preview = job.get('preview') if job else self.previewCheckBox.isChecked()
+        # If that job had preview True, Worker will have emitted results and not uploaded.
         if preview:
             preview_text = ""
             for week, main_topic, output_text, _ in results:
                 preview_text += f"=== Queued Job Result - Week {week} ===\n{output_text}\n\n"
             current = self.outputText.toPlainText()
             self.outputText.setPlainText(current + "\n" + preview_text if current else preview_text)
+        # save queued run results for later reference
+        self.save_queue()
+
+    def _update_current_item_progress(self, current, total, message):
+        """Update the per-item progress bar and status for the currently running job."""
+        try:
+            idx = self._queue_index
+            item = self.queueList.item(idx)
+            if not item:
+                return
+            refs = getattr(item, '_widget_refs', None)
+            if refs:
+                # compute percent
+                try:
+                    percent = int((current / total) * 100) if total else 0
+                except Exception:
+                    percent = 0
+                refs['progress'].setValue(percent)
+                refs['status'].setText(message)
+        except Exception:
+            pass
+
+    def _on_item_upload_toggled(self, job, state):
+        """Handler for per-item upload checkbox state changes."""
+        try:
+            job['upload'] = bool(state)
+            logger.debug(f"Per-item upload toggled: {job.get('term')} upload={job['upload']}")
+            # update saved queue
+            self.save_queue()
+        except Exception as e:
+            logger.error(f"Failed to toggle per-item upload: {e}")
+
+    def save_queue(self):
+        """Persist the queue to disk as JSON."""
+        try:
+            data = []
+            for job in self.queue:
+                # Ensure JSON serializable (no widgets)
+                data.append({
+                    'grade': job.get('grade'),
+                    'grade_num': job.get('grade_num'),
+                    'term': job.get('term'),
+                    'weeks': job.get('weeks'),
+                    'subtopics': job.get('subtopics'),
+                    'main_topics': job.get('main_topics'),
+                    'num_days': job.get('num_days'),
+                    'preview': job.get('preview', False),
+                    'upload': job.get('upload', False),
+                    'cancelled': job.get('cancelled', False)
+                })
+            with open('queue.json', 'w', encoding='utf-8') as f:
+                json.dump(data, f, ensure_ascii=False, indent=2)
+            logger.debug('Queue saved to queue.json')
+        except Exception as e:
+            logger.error(f'Failed to save queue: {e}')
+
+    def load_queue(self):
+        """Load persisted queue from disk and reconstruct UI items."""
+        if not os.path.exists('queue.json'):
+            return
+        try:
+            with open('queue.json', 'r', encoding='utf-8') as f:
+                data = json.load(f)
+            # Clear current queue UI
+            try:
+                self.queueList.clear()
+            except Exception:
+                pass
+            self.queue = []
+            for job in data:
+                # validate job structure
+                if not job.get('term'):
+                    continue
+                self.queue.append(job)
+                self._add_queue_item_widget(job)
+            logger.debug('Queue loaded from queue.json')
+        except Exception as e:
+            logger.error(f'Failed to load queue: {e}')
+
+    def cancel_queue(self):
+        """Request cancellation of the running queue and stop the current worker."""
+        logger.info('Cancel queue requested by user')
+        try:
+            if hasattr(self, 'worker') and self.worker is not None:
+                try:
+                    self.worker.cancel()
+                except Exception:
+                    pass
+            # mark remaining items as cancelled
+            try:
+                item = self.queueList.item(self._queue_index)
+                if item:
+                    refs = getattr(item, '_widget_refs', None)
+                    if refs:
+                        refs['status'].setText('cancelled')
+                        refs['title'].setStyleSheet('color: #a00')
+            except Exception:
+                pass
+            # re-enable UI
+            self.generateButton.setEnabled(True)
+            self.uploadButton.setEnabled(True)
+            self.addToQueueButton.setEnabled(True)
+            self.runQueueButton.setEnabled(True)
+            self._queue_processing = False
+            self.save_queue()
+            QMessageBox.information(self, 'Queue Cancelled', 'The queued run has been cancelled.')
+        except Exception as e:
+            logger.error(f'Error cancelling queue: {e}')
 
     def _on_queue_task_complete(self, task_type):
         logger.debug(f"Queued job {self._queue_index+1} task_complete received: {task_type}")
@@ -418,8 +696,14 @@ class LessonPlannerApp(QtWidgets.QMainWindow):
                     # Remove running prefix if present
                     if text.startswith('⏳ '):
                         text = text[2:]
-                    item.setText('✅ ' + text)
-                    item.setForeground(Qt.darkGreen)
+                    refs = getattr(item, '_widget_refs', None)
+                    if refs:
+                        refs['status'].setText('done')
+                        refs['progress'].setValue(100)
+                        refs['title'].setStyleSheet('color: #0b6623')
+                    else:
+                        item.setText('✅ ' + text)
+                        item.setForeground(Qt.darkGreen)
             except Exception:
                 pass
             # Advance index and update overall progress
@@ -454,6 +738,8 @@ class LessonPlannerApp(QtWidgets.QMainWindow):
                     self.queueList.clear()
                 except Exception:
                     pass
+                # Persist cleared queue
+                self.save_queue()
         else:
             logger.debug("Job not yet finished; waiting for upload or final generation step")
 
