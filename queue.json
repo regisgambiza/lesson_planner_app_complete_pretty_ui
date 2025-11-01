@@ -27,31 +27,6 @@
     "num_days": 4,
     "preview": false,
     "upload": true,
-    "cancelled": false
-  },
-  {
-    "grade": "Grade 7",
-    "grade_num": "7",
-    "term": "2",
-    "weeks": [
-      3
-    ],
-    "subtopics": [
-      "1.1 Divisibility tests",
-      "1.1 Divisibility tests",
-      "1.2 Lowest common multiple and highest common factor",
-      "1.1 Divisibility tests",
-      "1.2 Lowest common multiple and highest common factor",
-      "Chapter 1 Quiz"
-    ],
-    "main_topics": [
-      "Chapter 1: Factors",
-      "Chapter 1: Factors",
-      "Chapter 1: Factors"
-    ],
-    "num_days": 4,
-    "preview": false,
-    "upload": true,
-    "cancelled": false
+    "cancelled": true
   }
 ]

@@ -78,7 +78,7 @@ class Worker(QThread):
 
     def run(self):
         try:
-            total_steps = len(self.weeks) * (2 if not self.show_preview else 1)  # 2 steps per week if uploading, 1 if preview
+            total_steps = len(self.weeks) * 2  # 2 steps per week (generation + upload)
             current_step = 0
             results = []
             main_topic = f"Combined: {', '.join(self.main_topics)}" if len(self.main_topics) > 1 else self.main_topics[0]
@@ -397,13 +397,55 @@ class LessonPlannerApp(QtWidgets.QMainWindow):
 
         cancel_btn.clicked.connect(on_cancel_clicked)
 
-        # Build layouts
-        outer.addWidget(title)
-        outer.addWidget(upload_cb)
-        right_v.addWidget(status)
-        right_v.addWidget(progress)
-        outer.addLayout(right_v)
-        outer.addWidget(cancel_btn)
+        # Delete button for this item
+        delete_btn = QPushButton()
+        delete_btn.setIcon(QIcon())
+        delete_btn.setText('🗑')
+        delete_btn.setFixedSize(QSize(28, 24))
+        delete_btn.setToolTip('Delete this job')
+        def on_delete_clicked(_checked=False, item_job=job, it=item):
+            # If this is the current running job, don't allow deletion
+            if getattr(self, '_queue_index', None) is not None and self._queue_index < len(self.queue) and self.queue[self._queue_index] is item_job:
+                QMessageBox.warning(self, "Cannot Delete", "Cannot delete a job that is currently running")
+                return
+            # Remove from both queue list widget and internal queue
+            row = self.queueList.row(it)
+            if row >= 0:
+                self.queueList.takeItem(row)
+            try:
+                self.queue.remove(item_job)
+            except ValueError:
+                pass
+            self.save_queue()
+            # Update queue progress if needed
+            if getattr(self, '_queue_index', None) is not None:
+                try:
+                    total_jobs = max(1, len(self.queue))
+                    done = self._queue_index
+                    percent = int((done / total_jobs) * 100)
+                    self.queueProgressBar.setValue(percent)
+                    self.queueStatusLabel.setText(f"Queue: {done}/{total_jobs} completed")
+                except Exception:
+                    pass
+
+        delete_btn.clicked.connect(on_delete_clicked)
+
+        # Build layouts with explicit stretches so the progress bar aligns right
+        # Title expands to fill available space; controls keep fixed size
+        upload_cb.setFixedWidth(24)
+        cancel_btn.setFixedSize(QSize(28, 24))
+        progress.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Fixed)
+        title.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Preferred)
+        right_v.setContentsMargins(0, 0, 0, 0)
+        right_v.setSpacing(2)
+        # Add widgets with stretch factors: title gets the stretch so progress sits to the right consistently
+        outer.addWidget(title, 1)
+        outer.addWidget(upload_cb, 0)
+        right_v.addWidget(status, 0, Qt.AlignRight)
+        right_v.addWidget(progress, 0)
+        outer.addLayout(right_v, 0)
+        outer.addWidget(cancel_btn, 0)
+        outer.addWidget(delete_btn, 0)
 
         widget.setLayout(outer)
 
@@ -419,7 +461,7 @@ class LessonPlannerApp(QtWidgets.QMainWindow):
             pass
         # Save widget refs for easy access
         try:
-            item._widget_refs = {'title': title, 'upload_cb': upload_cb, 'status': status, 'progress': progress, 'cancel_btn': cancel_btn}
+            item._widget_refs = {'title': title, 'upload_cb': upload_cb, 'status': status, 'progress': progress, 'cancel_btn': cancel_btn, 'delete_btn': delete_btn}
         except Exception:
             pass
         return item
@@ -532,25 +574,7 @@ class LessonPlannerApp(QtWidgets.QMainWindow):
         # results is a list of tuples for the job
         logger.debug(f"Appending results from queued job: {len(results)} plan(s)")
         self.queued_run_results.extend(results)
-        # If preview is on, append to outputText for immediate viewing
-        # Use the job's preview flag: preview behaviour is handled by Worker and show previews when requested
-        # Use the job's preview flag: preview behaviour is handled by Worker and show previews when requested
-        # Determine the job that just finished (self._queue_index)
-        job_idx = self._queue_index
-        job = None
-        try:
-            job = self.queue[job_idx]
-        except Exception:
-            job = None
-        preview = job.get('preview') if job else self.previewCheckBox.isChecked()
-        # If that job had preview True, Worker will have emitted results and not uploaded.
-        if preview:
-            preview_text = ""
-            for week, main_topic, output_text, _ in results:
-                preview_text += f"=== Queued Job Result - Week {week} ===\n{output_text}\n\n"
-            current = self.outputText.toPlainText()
-            self.outputText.setPlainText(current + "\n" + preview_text if current else preview_text)
-        # save queued run results for later reference
+        # save queued run results for reference
         self.save_queue()
 
     def _update_current_item_progress(self, current, total, message):
@@ -732,16 +756,7 @@ class LessonPlannerApp(QtWidgets.QMainWindow):
 
     def handle_generation_result(self, results):
         self.latest_results = results
-        if self.previewCheckBox.isChecked():
-            preview_text = ""
-            for week, main_topic, output_text, _ in results:
-                preview_text += f"=== Plan for Week {week} ===\n{output_text}\n\n"
-            self.outputText.setPlainText(preview_text)
-            self.statusbar.showMessage("Lesson plans generated. Ready to upload.", 5000)
-            QMessageBox.information(
-                self, "Generated",
-                f"Generated {len(results)} lesson plans. Previewed below. Use 'Upload to Google Docs' to create docs."
-            )
+        self.statusbar.showMessage("Lesson plans generated. Starting upload...", 5000)
         # Progress dialog closes via task_complete signal
 
     def handle_error(self, error_message):
@@ -750,11 +765,11 @@ class LessonPlannerApp(QtWidgets.QMainWindow):
         QMessageBox.critical(self, "Task Failed", f"An error occurred: {error_message}")
 
     def handle_task_complete(self, task_type):
-        if task_type == "upload" or (task_type == "generation" and self.previewCheckBox.isChecked()):
+        if task_type == "upload":
             if self.progress_dialog is not None:
                 self.progress_dialog.close()
                 self.progress_dialog = None
-        if task_type == "generation" and not self.previewCheckBox.isChecked():
+        if task_type == "generation":
             self.upload_flow()
 
     def upload_flow(self):
@@ -779,7 +794,7 @@ class LessonPlannerApp(QtWidgets.QMainWindow):
                 self.progress_dialog = QProgressDialog("Starting upload to Google Docs...", "Cancel", len(self.weeks), total_steps, self)
                 self.progress_dialog.setWindowModality(Qt.WindowModal)
                 self.progress_dialog.setMinimumDuration(0)
-            self.worker = Worker(self.grade, self.grade_num, self.term, self.weeks, self.subtopics, self.main_topics, 4, self.previewCheckBox.isChecked(), creds)
+            self.worker = Worker(self.grade, self.grade_num, self.term, self.weeks, self.subtopics, self.main_topics, 4, False, creds)
             self.worker.progress.connect(self.update_progress)
             self.worker.upload_result.connect(self.handle_upload_result)
             self.worker.error.connect(self.handle_error)
