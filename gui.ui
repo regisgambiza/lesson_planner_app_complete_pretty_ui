@@ -21,8 +21,7 @@
   </property>
   <property name="windowIcon">
    <iconset>
-    <normaloff>:/icons/planner.png</normaloff>:/icons/planner.png
-   </iconset>
+    <normaloff>:/icons/planner.png</normaloff>:/icons/planner.png</iconset>
   </property>
   <property name="styleSheet">
    <string>
@@ -40,7 +39,7 @@
    </string>
   </property>
   <widget class="QWidget" name="centralwidget">
-   <layout class="QVBoxLayout" name="mainLayout" stretch="0,2,0,3">
+   <layout class="QVBoxLayout" name="mainLayout" stretch="0,2,0,3,0">
     <property name="spacing">
      <number>10</number>
     </property>
@@ -68,20 +67,13 @@
         </property>
         <item>
          <widget class="QLabel" name="labelTerm">
-          <property name="maximumWidth">
-           <number>100</number>
-          </property>
           <property name="text">
            <string>Term:</string>
           </property>
          </widget>
         </item>
         <item>
-         <widget class="QLineEdit" name="termInput">
-          <property name="maximumWidth">
-           <number>120</number>
-          </property>
-         </widget>
+         <widget class="QLineEdit" name="termInput"/>
         </item>
        </layout>
       </item>
@@ -92,20 +84,13 @@
         </property>
         <item>
          <widget class="QLabel" name="labelWeek">
-          <property name="maximumWidth">
-           <number>100</number>
-          </property>
           <property name="text">
-           <string>Weeks:</string>
+           <string>Week:</string>
           </property>
          </widget>
         </item>
         <item>
-         <widget class="QLineEdit" name="weekInput">
-          <property name="maximumWidth">
-           <number>120</number>
-          </property>
-         </widget>
+         <widget class="QLineEdit" name="weekInput"/>
         </item>
        </layout>
       </item>
@@ -116,29 +101,21 @@
         </property>
         <item>
          <widget class="QLabel" name="labelDays">
-          <property name="maximumWidth">
-           <number>100</number>
-          </property>
           <property name="text">
-           <string>Days:</string>
+           <string>Days in Week:</string>
           </property>
          </widget>
         </item>
         <item>
-         <widget class="QLineEdit" name="daysInput">
-          <property name="maximumWidth">
-           <number>120</number>
-          </property>
-         </widget>
+         <widget class="QLineEdit" name="daysInput"/>
         </item>
        </layout>
       </item>
-
       <item>
        <spacer name="fieldsSpacer">
-        <property name="orientation">
-         <enum>Qt::Horizontal</enum>
-        </property>
+         <property name="orientation">
+           <enum>Qt::Horizontal</enum>
+          </property>
         <property name="sizeHint" stdset="0">
          <size>
           <width>40</width>
@@ -157,9 +134,24 @@
         <height>600</height>
        </size>
       </property>
-      <property name="headerLabel">
+      <property name="font">
+       <font>
+        <pointsize>-1</pointsize>
+       </font>
+      </property>
+      <property name="headerLabel" stdset="0">
        <string>Select Subtopics</string>
       </property>
+      <column>
+       <property name="text">
+        <string>SELECT A TOPIC</string>
+       </property>
+       <property name="font">
+        <font>
+         <pointsize>14</pointsize>
+        </font>
+       </property>
+      </column>
      </widget>
     </item>
     <item>
@@ -174,8 +166,7 @@
         </property>
         <property name="icon">
          <iconset>
-          <normaloff>:/icons/generate.png</normaloff>:/icons/generate.png
-         </iconset>
+          <normaloff>:/icons/generate.png</normaloff>:/icons/generate.png</iconset>
         </property>
        </widget>
       </item>
@@ -186,62 +177,70 @@
         </property>
         <property name="icon">
          <iconset>
-          <normaloff>:/icons/upload.png</normaloff>:/icons/upload.png
-         </iconset>
+          <normaloff>:/icons/upload.png</normaloff>:/icons/upload.png</iconset>
         </property>
        </widget>
       </item>
-            <item>
-             <widget class="QPushButton" name="addToQueueButton">
-                <property name="text"><string>➕ Add to Queue</string></property>
-             </widget>
-            </item>
-            <item>
-             <widget class="QPushButton" name="runQueueButton">
-                <property name="text"><string>▶ Run Queue</string></property>
-             </widget>
-            </item>
-         <item>
-          <widget class="QPushButton" name="stopQueueButton">
-           <property name="text"><string>⏹ Stop Queue</string></property>
-          </widget>
-         </item>
+      <item>
+       <widget class="QPushButton" name="addToQueueButton">
+        <property name="text">
+         <string>➕ Add to Queue</string>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QPushButton" name="runQueueButton">
+        <property name="text">
+         <string>▶ Run Queue</string>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QPushButton" name="stopQueueButton">
+        <property name="text">
+         <string>⏹ Stop Queue</string>
+        </property>
+       </widget>
+      </item>
      </layout>
     </item>
-        <item>
-         <widget class="QListWidget" name="queueList">
-            <property name="minimumSize">
-             <size>
-                <width>200</width>
-                <height>120</height>
-             </size>
-            </property>
-            <property name="toolTip"><string>Queued lesson generation jobs</string></property>
-         </widget>
-        </item>
+    <item>
+     <widget class="QListWidget" name="queueList">
+      <property name="minimumSize">
+       <size>
+        <width>200</width>
+        <height>120</height>
+       </size>
+      </property>
+      <property name="toolTip">
+       <string>Queued lesson generation jobs</string>
+      </property>
+     </widget>
+    </item>
+    <item>
+     <layout class="QHBoxLayout" name="queueStatusLayout">
       <item>
-       <layout class="QHBoxLayout" name="queueStatusLayout">
-        <item>
-         <widget class="QLabel" name="queueStatusLabel">
-         <property name="text"><string>Queue: idle</string></property>
-         </widget>
-        </item>
-        <item>
-         <widget class="QProgressBar" name="queueProgressBar">
-         <property name="minimum">
-          <number>0</number>
-         </property>
-         <property name="maximum">
-          <number>100</number>
-         </property>
-         <property name="value">
-          <number>0</number>
-         </property>
-         </widget>
-        </item>
-       </layout>
+       <widget class="QLabel" name="queueStatusLabel">
+        <property name="text">
+         <string>Queue: idle</string>
+        </property>
+       </widget>
       </item>
-
+      <item>
+       <widget class="QProgressBar" name="queueProgressBar">
+        <property name="minimum">
+         <number>0</number>
+        </property>
+        <property name="maximum">
+         <number>100</number>
+        </property>
+        <property name="value">
+         <number>0</number>
+        </property>
+       </widget>
+      </item>
+     </layout>
+    </item>
    </layout>
   </widget>
   <widget class="QStatusBar" name="statusbar"/>

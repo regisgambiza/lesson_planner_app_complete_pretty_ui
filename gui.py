@@ -10,6 +10,7 @@ from PyQt5.QtGui import QIcon, QFont
 from planner import LessonPlanner, load_config
 from auth import google_login
 from gdocs import duplicate_template, replace_placeholders
+from notifications import Toast, JobStatus
 
 # Configure logging
 logging.basicConfig(
@@ -57,9 +58,10 @@ def parse_weeks(week_input):
 class Worker(QThread):
     progress = pyqtSignal(int, int, str)  # Current, total, message
     result = pyqtSignal(list)  # List of (week, main_topic, output_text, replacements)
-    error = pyqtSignal(str)  # Error message
     upload_result = pyqtSignal(list, list)  # List of URLs, list of failed weeks
     task_complete = pyqtSignal(str)  # Signal for task completion (generation or upload)
+    error = pyqtSignal(str, str)  # Error message, Error type (generation/upload/auth)
+    status = pyqtSignal(str, str)  # Status message, Status type (info/warning/error/success)
 
     def __init__(self, grade, grade_num, term, weeks, subtopics, main_topics, num_days, show_preview, creds=None):
         super().__init__()
@@ -78,16 +80,22 @@ class Worker(QThread):
 
     def run(self):
         try:
-            total_steps = len(self.weeks) * 2  # 2 steps per week (generation + upload)
+            total_steps = max(1, len(self.weeks) * 2)  # 2 steps per week (generation + upload)
             current_step = 0
             results = []
-            main_topic = f"Combined: {', '.join(self.main_topics)}" if len(self.main_topics) > 1 else self.main_topics[0]
+            try:
+                main_topic = f"Combined: {', '.join(self.main_topics)}" if len(self.main_topics) > 1 else self.main_topics[0]
+            except Exception:
+                main_topic = self.main_topics[0] if self.main_topics else ""
+
             for week in self.weeks:
                 if self._cancelled:
                     logger.info("Worker cancelled during generation loop")
                     break
                 current_step += 1
-                self.progress.emit(current_step, total_steps, f"Generating plan for Week {week}")
+                self.progress.emit(current_step, total_steps, f"Generating lesson plan for Week {week}")
+                self.status.emit(f"Processing Week {week} ({current_step}/{total_steps})", "info")
+
                 # Slice subtopics for this week
                 start_idx = (week - self.weeks[0]) * self.num_days
                 week_subtopics = self.subtopics[start_idx:start_idx + self.num_days]
@@ -95,31 +103,59 @@ class Worker(QThread):
                     week_subtopics = self.subtopics[:self.num_days]  # Cycle if needed
                 logger.debug(f"Week {week}: Using subtopics {week_subtopics}")
                 planner = LessonPlanner(model_name=self.model)
-                output_text, replacements = planner.create_plan(
-                    self.grade, str(week), self.term, main_topic, week_subtopics, self.num_days, self.grade_num
-                )
-                results.append((week, main_topic, output_text, replacements))
-            self.result.emit(results)
-            self.task_complete.emit("generation")
-            if not self.show_preview and not self._cancelled:
-                self.upload(results)
+
+                try:
+                    output_text, replacements = planner.create_plan(
+                        self.grade, str(week), self.term, main_topic, week_subtopics, self.num_days, self.grade_num
+                    )
+                    results.append((week, main_topic, output_text, replacements))
+                    self.status.emit(f"Successfully generated plan for Week {week}", "info")
+                except Exception as e:
+                    error_msg = f"Failed to generate plan for Week {week}: {str(e)}"
+                    logger.error(error_msg)
+                    self.status.emit(error_msg, "error")
+                    self.error.emit(error_msg, "generation")
+                    # continue to next week instead of aborting all
+                    continue
+
+            if results:
+                self.result.emit(results)
+                self.task_complete.emit("generation")
+                if not self.show_preview and not self._cancelled:
+                    self.upload(results)
+            else:
+                error_msg = "No lesson plans were generated successfully"
+                logger.error(error_msg)
+                self.status.emit(error_msg, "error")
+                self.error.emit(error_msg, "generation")
+
         except Exception as e:
-            logger.error(f"Worker error during generation: {e}")
-            self.error.emit(str(e))
+            logger.exception(f"Worker error during generation: {e}")
+            error_msg = f"Critical error during plan generation: {str(e)}"
+            self.status.emit(error_msg, "error")
+            self.error.emit(error_msg, "generation")
 
     def upload(self, results):
         try:
-            total_steps = len(self.weeks) * 2  # Total steps for generation + upload
-            current_step = len(self.weeks)  # Start after generation steps
+            total_steps = max(1, len(self.weeks) * 2)
+            current_step = len(self.weeks)
             urls = []
             failed_weeks = []
-            term_num = re.search(r'\d+', self.term).group(0) if re.search(r'\d+', self.term) else "Unknown"
+
+            try:
+                term_num = re.search(r'\d+', str(self.term)).group(0)
+            except Exception:
+                term_num = "Unknown"
+                self.status.emit("Warning: Could not parse term number from term input", "warning")
+
             for week, _, _, replacements in results:
                 if self._cancelled:
                     logger.info("Worker cancelled during upload loop")
                     break
                 current_step += 1
-                self.progress.emit(current_step, total_steps, f"Uploading plan for Week {week}")
+                self.progress.emit(current_step, total_steps, f"Uploading lesson plan for Week {week} to Google Docs")
+                self.status.emit(f"Processing upload for Week {week} ({current_step}/{total_steps})", "info")
+
                 # Ensure grade number is numeric if possible for naming
                 grade_display = self.grade_num
                 m = re.search(r'\d+', str(grade_display))
@@ -127,19 +163,35 @@ class Worker(QThread):
                     grade_display = m.group(0)
                 new_name = f"Lesson Plan 2025-26 G.{grade_display} MATH - T{term_num} W{week}"
                 logger.debug(f"Constructed file name: {new_name}")
+
                 try:
+                    self.status.emit(f"Creating new document: {new_name}", "info")
                     new_doc_id = duplicate_template(self.creds, LessonPlannerApp.TEMPLATE_DOC_ID, new_name)
+                    self.status.emit(f"Updating content for Week {week}", "info")
                     replace_placeholders(self.creds, new_doc_id, replacements)
                     urls.append(f"https://docs.google.com/document/d/{new_doc_id}/edit")
-                    logger.info(f"Successfully uploaded plan for Week {week}")
+                    self.status.emit(f"Successfully uploaded Week {week} lesson plan", "success")
+                    logger.info(f"Successfully uploaded plan for Week {week}: {new_doc_id}")
                 except Exception as e:
-                    logger.error(f"Failed to upload plan for Week {week}: {e}")
+                    error_msg = f"Failed to upload Week {week} lesson plan: {str(e)}"
+                    logger.error(error_msg)
+                    self.status.emit(error_msg, "error")
+                    self.error.emit(error_msg, "upload")
                     failed_weeks.append(week)
+                    # Emit warnings for common issues
+                    if "insufficient permission" in str(e).lower():
+                        self.status.emit("Please check your Google Drive permissions", "warning")
+                    elif "quota" in str(e).lower():
+                        self.status.emit("Google Drive quota exceeded. Try again later.", "warning")
+
             self.upload_result.emit(urls, failed_weeks)
             self.task_complete.emit("upload")
+
         except Exception as e:
-            logger.error(f"Worker error during upload: {e}")
-            self.error.emit(str(e))
+            logger.exception(f"Worker error during upload: {e}")
+            error_msg = f"Critical error during upload process: {str(e)}"
+            self.status.emit(error_msg, "error")
+            self.error.emit(error_msg, "upload")
 
     def cancel(self):
         """Request cancellation of this worker. Long-running operations should check self._cancelled."""
@@ -154,6 +206,8 @@ class LessonPlannerApp(QtWidgets.QMainWindow):
         logger.debug("Initializing LessonPlannerApp")
         try:
             uic.loadUi("gui.ui", self)
+            # Initialize toast notification system
+            self.toast = Toast(self)
             logger.info("Loaded GUI from gui.ui")
             topics = load_topics()
             self.populate_topics_tree(topics)
@@ -217,9 +271,7 @@ class LessonPlannerApp(QtWidgets.QMainWindow):
             root = self.topicTree.invisibleRootItem()
             for i in range(root.childCount()):
                 grade_item = root.child(i)
-                if not grade:
-                    grade = grade_item.text(0)
-                    grade_num = re.search(r'\d+', grade).group(0) if re.search(r'\d+', grade) else "Unknown"
+                # We only set the grade when we find selected subtopics in that grade.
                 for j in range(grade_item.childCount()):
                     chapter_item = grade_item.child(j)
                     chapter_subtopics = []
@@ -228,6 +280,10 @@ class LessonPlannerApp(QtWidgets.QMainWindow):
                         if sub_item.checkState(0):
                             chapter_subtopics.append(sub_item.text(0))
                     if chapter_subtopics:
+                        # If grade not yet determined, set it to the grade that contains selections
+                        if not grade:
+                            grade = grade_item.text(0)
+                            grade_num = re.search(r'\d+', grade).group(0) if re.search(r'\d+', grade) else "Unknown"
                         main_topics.append(chapter_item.text(0))
                         subtopics.extend(chapter_subtopics)
             if main_topics:
@@ -756,10 +812,40 @@ class LessonPlannerApp(QtWidgets.QMainWindow):
         self.statusbar.showMessage("Lesson plans generated. Starting upload...", 5000)
         # Progress dialog closes via task_complete signal
 
-    def handle_error(self, error_message):
-        logger.error(f"Task failed: {error_message}")
-        self.statusbar.showMessage("Task failed!", 5000)
-        QMessageBox.critical(self, "Task Failed", f"An error occurred: {error_message}")
+    def handle_error(self, error_message, error_type="error"):
+        """Handle errors emitted by Worker. Accepts (message, type)."""
+        try:
+            logger.error(f"Task failed ({error_type}): {error_message}")
+            self.statusbar.showMessage("Task failed!", 5000)
+            # show toast if available
+            if hasattr(self, 'toast'):
+                try:
+                    self.toast.showMessage(error_message, JobStatus.FAILED)
+                except Exception:
+                    pass
+            QMessageBox.critical(self, "Task Failed", f"An error occurred: {error_message}")
+        except Exception:
+            logger.exception("Exception in handle_error")
+
+    def handle_status(self, message, status_type="info"):
+        """Display non-fatal status updates from workers."""
+        try:
+            # Map to JobStatus where possible
+            mapping = {
+                'info': JobStatus.IN_PROGRESS,
+                'warning': JobStatus.PENDING,
+                'error': JobStatus.FAILED,
+                'success': JobStatus.COMPLETED
+            }
+            js = mapping.get(status_type, JobStatus.IN_PROGRESS)
+            self.statusbar.showMessage(message, 5000)
+            if hasattr(self, 'toast'):
+                try:
+                    self.toast.showMessage(message, js)
+                except Exception:
+                    pass
+        except Exception:
+            logger.exception("Exception in handle_status")
 
     def handle_task_complete(self, task_type):
         if task_type == "upload":
@@ -778,29 +864,62 @@ class LessonPlannerApp(QtWidgets.QMainWindow):
 
         try:
             creds = google_login()
-            total_steps = len(self.weeks) * 2  # Total steps for generation + upload
-            if not self.progress_dialog:  # Reuse or create new dialog
-                self.progress_dialog = QProgressDialog("Starting upload to Google Docs...", "Cancel", len(self.weeks), total_steps, self)
+        except Exception as e:
+            logger.error(f"Google login failed: {e}")
+            # Ask user whether to continue without uploads or abort
+            resp = QMessageBox.question(self, "Google Login Failed",
+                                        "Google login failed. Continue without uploading (uploads will be skipped) or cancel?",
+                                        QMessageBox.Yes | QMessageBox.No)
+            if resp == QMessageBox.Yes:
+                creds = None
+                for job in []:
+                    pass
+            else:
+                return
+
+        try:
+            total_steps = max(1, len(self.weeks) * 2)
+            if not self.progress_dialog:
+                self.progress_dialog = QProgressDialog("Starting upload to Google Docs...", "Cancel", 0, total_steps, self)
                 self.progress_dialog.setWindowModality(Qt.WindowModal)
                 self.progress_dialog.setMinimumDuration(0)
+
+            # Create worker for upload and run upload synchronously on this object (it will emit signals)
             self.worker = Worker(self.grade, self.grade_num, self.term, self.weeks, self.subtopics, self.main_topics, 4, False, creds)
             self.worker.progress.connect(self.update_progress)
             self.worker.upload_result.connect(self.handle_upload_result)
             self.worker.error.connect(self.handle_error)
+            self.worker.status.connect(self.handle_status)
             self.worker.task_complete.connect(self.handle_task_complete)
+
+            # Call upload (this was previously synchronous in the app); run in a separate thread if desired.
+            # For now call directly to reuse existing logic.
             self.worker.upload(self.latest_results)
+
         except Exception as e:
-            logger.error(f"Upload initialization failed: {e}")
+            logger.exception(f"Upload initialization failed: {e}")
             self.statusbar.showMessage("Upload failed!", 5000)
             QMessageBox.critical(self, "Upload Failed", f"An error occurred: {e}")
 
     def handle_upload_result(self, urls, failed_weeks):
-        if self.progress_dialog is not None:
-            self.progress_dialog.close()
-            self.progress_dialog = None
-        self.statusbar.showMessage("Upload completed!", 5000)
-        message = f"Uploaded {len(urls)} documents to Google Docs:\n{'\n'.join(urls)}"
-        if failed_weeks:
-            message += f"\nFailed to upload for Week(s): {', '.join(map(str, failed_weeks))}"
-        QMessageBox.information(self, "Upload Result", message)
-        logger.info(f"Upload completed, document URLs: {urls}, Failed weeks: {failed_weeks}")
+        """Handle upload results emitted by Worker.upload."""
+        try:
+            if self.progress_dialog is not None:
+                try:
+                    self.progress_dialog.close()
+                except Exception:
+                    pass
+                self.progress_dialog = None
+
+            self.statusbar.showMessage("Upload completed!", 5000)
+            message = ""
+            if urls:
+                message = f"Uploaded {len(urls)} documents to Google Docs:\n{'\n'.join(urls)}"
+            else:
+                message = "No documents were uploaded."
+            if failed_weeks:
+                message += f"\nFailed to upload for Week(s): {', '.join(map(str, failed_weeks))}"
+            QMessageBox.information(self, "Upload Result", message)
+            logger.info(f"Upload completed, document URLs: {urls}, Failed weeks: {failed_weeks}")
+        except Exception as e:
+            logger.exception(f"Error handling upload result: {e}")
